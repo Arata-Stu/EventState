@@ -19,6 +19,20 @@ from event_state.activity_reporting import (
 MANIFEST=ROOT/'tools/manifests/m3ed_semantic_common_v1.yaml'
 
 
+def update_worker_status(path, **fields):
+    """Publish the next phase without discarding the launcher's timing and GPU fields."""
+    path = Path(path)
+    try:
+        previous = json.loads(path.read_text())
+    except (OSError, ValueError):
+        previous = {}
+    status = previous if isinstance(previous, dict) else {}
+    status.update(fields)
+    temporary = path.with_suffix('.tmp')
+    temporary.write_text(json.dumps(status) + '\n')
+    temporary.replace(path)
+
+
 def score_groups(head_dir,cache,target_root,split,feature,device,*,activity_manifest=None,
                  condition_label=None,prepared_root=None):
     if activity_manifest is not None:
@@ -68,6 +82,8 @@ def main():
     p.add_argument('--statistics', type=Path, help='Original common Stage 1 train statistics JSON')
     p.add_argument('--extra-target-root',type=Path,help='Prefer available semantic targets here (e.g. additionally prepared Rittenhouse)')
     p.add_argument('--features',nargs='+',choices=['z','h','concat','stages'],default=['z','h','concat'])
+    p.add_argument('--encoder-only',action='store_true',
+                   help='Cache native encoder z without executing any temporal module; requires --features z')
     p.add_argument('--device',default='cuda')
     p.add_argument('--preflight',action='store_true')
     p.add_argument('--parent-lock-fd', type=int, help=argparse.SUPPRESS)
@@ -77,6 +93,8 @@ def main():
     stage_readout = 'stages' in a.features
     if stage_readout and a.features != ['stages']:
         p.error('Use --features stages alone to extract the four-block readout')
+    if a.encoder_only and a.features != ['z']:
+        p.error('Use --encoder-only with --features z alone')
     inherited = () if a.parent_lock_fd is None else (a.parent_lock_fd,)
     if inherited:
         os.fstat(a.parent_lock_fd)
@@ -115,6 +133,8 @@ def main():
     window_counts = {}
     identity=dict(low_rate_p10_hz=threshold,checkpoint_sha256=sha256_file(a.checkpoint),features=keys,split_sha256=sha256_file(MANIFEST),sources={})
     stage_metadata = {'stage_blocks': list(STAGE_BLOCKS)} if stage_readout else {}
+    if a.encoder_only:
+        stage_metadata.update(encoder_only=True, readout='encoder_only_z')
     identity.update(stage_metadata)
     for seq in (*split.train,*split.validation):
         raw=a.prepared_root/seq/'metadata.json'
@@ -151,7 +171,8 @@ def main():
     else:
         a.cache.parent.mkdir(exist_ok=True,parents=True)
         if shutil.disk_usage(a.cache.parent).free < estimate*1.1: raise OSError('Insufficient feature cache space')
-        net=CommonFeatures(a.checkpoint,'m3ed',a.device,stage_readout=stage_readout)
+        net=CommonFeatures(a.checkpoint,'m3ed',a.device,stage_readout=stage_readout,
+                           encoder_only=a.encoder_only)
         a.cache.mkdir()
         completed_windows = 0
         total_windows = sum(window_counts.values())
@@ -180,10 +201,8 @@ def main():
         (a.cache/'identity.json').write_text(json.dumps(identity))
         (a.cache/'_SUCCESS').touch()
     if a.worker_status is not None:
-        status = dict(phase="features cached; fitting and evaluating Semantic head", remaining_cache_bytes=0)
-        temporary = a.worker_status.with_suffix(".tmp")
-        temporary.write_text(json.dumps(status) + "\n")
-        temporary.replace(a.worker_status)
+        update_worker_status(a.worker_status, phase="features cached; fitting and evaluating Semantic head",
+                             remaining_cache_bytes=0)
     a.output.mkdir(parents=True)
     view=a.output/'targets'
     view.mkdir()

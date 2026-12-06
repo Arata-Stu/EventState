@@ -14,6 +14,7 @@ from torch import Tensor
 from torch.utils.data import Dataset
 
 from .stage_readout import STAGE_BLOCKS
+from .readout_provenance import encoder_only_provenance, matches_encoder_only
 
 
 DSEC_SEMANTIC_11_CLASSES = (
@@ -109,6 +110,7 @@ class DSECSemanticFeatureDataset(Dataset[dict[str, Any]]):
         self.label_size: tuple[int, int] | None = None
         self.patch_size: int | None = None
         self.readout_provenance: dict[str, Any] = {}
+        seen_readout = None
         self.samples: list[tuple[str, int, Path, Path]] = []
 
         for sequence in sequences:
@@ -123,6 +125,11 @@ class DSECSemanticFeatureDataset(Dataset[dict[str, Any]]):
             required = {"z", "h"} if feature == "concat" else {feature}
             if not required <= available:
                 raise ValueError(f"{metadata_path} does not contain {sorted(required)}")
+            current_provenance = encoder_only_provenance(metadata, feature)
+            if current_provenance:
+                if (metadata.get("input_size") != [448, 640]
+                        or metadata.get("patch_size") != 16):
+                    raise ValueError(f"Invalid encoder-only DSEC feature geometry: {metadata_path}")
             if feature == "stages":
                 digest = metadata.get("checkpoint_sha256")
                 if (metadata.get("stage_blocks") != list(STAGE_BLOCKS)
@@ -135,6 +142,11 @@ class DSECSemanticFeatureDataset(Dataset[dict[str, Any]]):
                 if self.readout_provenance and provenance != self.readout_provenance:
                     raise ValueError(f"Semantic stage caches use different backbones: {metadata_path}")
                 self.readout_provenance = provenance
+                current_provenance = provenance
+            if seen_readout is not None and current_provenance != seen_readout:
+                raise ValueError(f"Semantic caches use different readout identities: {metadata_path}")
+            seen_readout = current_provenance
+            self.readout_provenance = current_provenance
             current_size = metadata.get("label_size")
             if not (
                 isinstance(current_size, list)
@@ -191,13 +203,18 @@ class DSECSemanticFeatureDataset(Dataset[dict[str, Any]]):
             value = features[self.feature]
         if not isinstance(value, Tensor) or value.ndim != 3:
             raise ValueError(f"Feature must have shape [C, H, W]: {feature_path}")
-        if self.readout_provenance and (
+        if self.feature == "stages" and (
             payload.get("stage_blocks") != self.readout_provenance["stage_blocks"]
             or payload.get("checkpoint_sha256") != self.readout_provenance["backbone_sha256"]
             or payload.get("state_policy") != "continuous"
             or value.shape != (384 * len(STAGE_BLOCKS), 28, 40) or value.dtype != torch.float16
         ):
             raise ValueError(f"Four-block Semantic feature mismatch: {feature_path}")
+        if self.readout_provenance.get("encoder_only") and (
+            not matches_encoder_only(payload, self.readout_provenance)
+            or value.shape != (384, 28, 40) or value.dtype != torch.float16
+        ):
+            raise ValueError(f"Encoder-only Semantic feature mismatch: {feature_path}")
         label = load_semantic_label(label_path, num_classes=self.num_classes)
         if tuple(label.shape) != self.label_size:
             raise ValueError(f"Label size mismatch: {label_path}")

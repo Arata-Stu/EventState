@@ -158,7 +158,7 @@ def main() -> None:
         **common,
     )
     if args.selected_epochs_from is not None and train_dataset.readout_provenance:
-        expected = {"protocol": "development", "feature": "stages", **train_dataset.readout_provenance}
+        expected = {"protocol": "development", "feature": args.feature, **train_dataset.readout_provenance}
         if any(selection["config"].get(key) != value for key, value in expected.items()):
             raise ValueError("Development head and official-final stage cache provenance differ")
     validation_dataset = None

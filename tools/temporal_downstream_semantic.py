@@ -83,8 +83,13 @@ def _labels(root, role, sequence):
     return matches[0], len(files)
 
 
-def build_semantic_job(a, *, checkpoint=None, name="dsec_semantic", label=LABEL, feature="h"):
+def build_semantic_job(a, *, checkpoint=None, name="dsec_semantic", label=LABEL, feature="h",
+                       encoder_only=False):
     """Validate a fresh job and return its plan without writing any files."""
+    if feature not in {"z", "h", "stages"}:
+        raise ValueError("Matched Semantic readout must be z, h, or stages")
+    if not isinstance(encoder_only, bool) or encoder_only and feature != "z":
+        raise ValueError("Encoder-only Semantic requires feature z")
     project = Path(a.project_root).resolve()
     config_path = _file(_resolve(project, a.baseline_semantic_config))
     config = _read(config_path)
@@ -151,13 +156,15 @@ def build_semantic_job(a, *, checkpoint=None, name="dsec_semantic", label=LABEL,
             sources[sequence] = dict(role=role, labels=str(label_dir), label_files=n,
                                      event_metadata_sha256=canonical_sha256(metadata))
             count += n
-    channels = {"h": 384, "stages": 1536}[feature]
+    channels = {"z": 384, "h": 384, "stages": 1536}[feature]
     cache_bytes = count * (channels * 28 * 40 * 2 + 16_384)
     identity = dict(backbone_sha256=_sha(checkpoint), baseline_config_sha256=_sha(config_path),
                     split_sha256=_sha(split_file), activity_manifest_sha256=activity.identity["manifest_sha256"],
                     activity_group_names=list(activity.groups),
                     labels_root=str(labels_root), sources=sources, seed=0,
                     development_epochs=50, feature=feature, head_type="linear", loss="ce")
+    if encoder_only:
+        identity.update(encoder_only=True, readout="encoder_only_z")
     return dict(name=name, kind="semantic", task="semantic", dataset="dsec", label=label,
                 backbone=str(checkpoint), checkpoint=str(checkpoint), output=str(output), head=str(output),
                 cache=str(cache), events=str(events), labels_root=str(labels_root), split=str(split_file),
@@ -179,6 +186,9 @@ def run_semantic_job(a, job, status_callback=None):
     project = Path(a.project_root).resolve()
     output, cache = Path(job["output"]), Path(job["cache"])
     feature = job["identity"]["feature"]
+    encoder_only = job["identity"].get("encoder_only", False)
+    if encoder_only and (feature != "z" or job["identity"].get("readout") != "encoder_only_z"):
+        raise ValueError("Invalid encoder-only Semantic job identity")
     gpu = os.environ.get("CUDA_VISIBLE_DEVICES", "")
     if not gpu.isdecimal():
         raise ValueError("Semantic worker requires exactly one numeric CUDA_VISIBLE_DEVICES GPU ID")
@@ -204,6 +214,8 @@ def run_semantic_job(a, job, status_callback=None):
                "--num-workers", str(job["num_workers"]), "--head-width", str(job["head_width"]),
                "--head-type", "linear", "--loss", "ce",
                "--activity-active-weight", "1.0", "--activity-inactive-weight", "1.0"]
+    if encoder_only:
+        command.append("--encoder-only")
     subprocess.run(command, cwd=project, check=True, pass_fds=pass_fds)
     _file(output / "final/last.pt")
     _file(output / "test_metrics.json")
@@ -212,6 +224,8 @@ def run_semantic_job(a, job, status_callback=None):
         indices = meta.get("cached_frame_indices", [])
         if (meta.get("state_policy") != "continuous" or meta.get("features") != [feature]
                 or (feature == "stages" and meta.get("stage_blocks") != [3, 6, 9, 12])
+                or meta.get("encoder_only", False) is not encoder_only
+                or (encoder_only and meta.get("readout") != "encoder_only_z")
                 or meta.get("checkpoint_sha256") != job["identity"]["backbone_sha256"]
                 or not indices or len(indices) != len(set(indices))):
             raise ValueError(f"Incomplete/different Semantic feature cache: {sequence}")
@@ -232,6 +246,10 @@ def run_semantic_job(a, job, status_callback=None):
            or not math.isfinite(r["mIoU"]) or not 0 <= r["mIoU"] <= 1
            or r.get("role") != "test" or r.get("feature") != feature for r in (main, report)):
         raise ValueError("Incomplete/different DSEC Semantic test report")
+    if encoder_only and any(r.get("encoder_only") is not True or r.get("readout") != "encoder_only_z"
+                            or r.get("backbone_sha256") != job["identity"]["backbone_sha256"]
+                            for r in (main, report)):
+        raise ValueError("DSEC Semantic report used a different encoder-only readout")
     activity = report.get("activity_evaluation", {})
     if (activity.get("condition_label") != job["label"]
             or activity.get("head_sha256") != _sha(output / "final/last.pt")
@@ -253,6 +271,8 @@ def run_semantic_job(a, job, status_callback=None):
                   semantic_mIoU=report["mIoU"], main_report=str(output / "test_metrics.json"),
                   activity_report=job["activity_report"], activity_groups=groups,
                   head_sha256=activity["head_sha256"], backbone_sha256=job["identity"]["backbone_sha256"])
+    if encoder_only:
+        result.update(feature=feature, encoder_only=True, readout="encoder_only_z")
     _save(output / "result.json", result)
     (output / "_SUCCESS").write_text("DSEC Semantic official final fit/test and activity evaluation complete.\n")
     phase("completed", remaining=0)

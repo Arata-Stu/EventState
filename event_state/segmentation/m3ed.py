@@ -14,6 +14,8 @@ from torch import Tensor
 from torch.utils.data import Dataset
 import yaml
 
+from .readout_provenance import encoder_only_provenance, matches_encoder_only
+
 
 @dataclass(frozen=True)
 class M3EDSemanticSplit:
@@ -82,6 +84,7 @@ class M3EDSemanticFeatureDataset(Dataset[dict[str, Any]]):
         feature_root = Path(feature_cache_dir).expanduser()
         target_root = Path(target_cache_dir).expanduser()
         self.readout_provenance = {}
+        seen_readout = None
         if feature == "stages":
             from .stage_readout import STAGE_BLOCKS
             identity = json.loads((feature_root / "identity.json").read_text())
@@ -104,6 +107,13 @@ class M3EDSemanticFeatureDataset(Dataset[dict[str, Any]]):
             required = {"z", "h"} if feature == "concat" else {feature}
             if not required <= set(metadata.get("features", [])):
                 raise ValueError(f"{metadata_path} does not contain {sorted(required)}")
+            encoder_provenance = encoder_only_provenance(metadata, feature)
+            current_provenance = (self.readout_provenance if feature == "stages"
+                                  else encoder_provenance)
+            if seen_readout is not None and current_provenance != seen_readout:
+                raise ValueError(f"Semantic caches use different readout identities: {metadata_path}")
+            seen_readout = current_provenance
+            self.readout_provenance = current_provenance
             if self.readout_provenance and not self._matches_readout(metadata):
                 raise ValueError(f"Four-block Semantic sequence metadata mismatch: {metadata_path}")
             size_value = metadata.get("label_size")
@@ -157,6 +167,8 @@ class M3EDSemanticFeatureDataset(Dataset[dict[str, Any]]):
         return len(self.samples)
 
     def _matches_readout(self, source: dict[str, Any]) -> bool:
+        if self.readout_provenance.get("encoder_only"):
+            return matches_encoder_only(source, self.readout_provenance)
         return (source.get("stage_blocks") == self.readout_provenance["stage_blocks"]
                 and source.get("checkpoint_sha256") == self.readout_provenance["backbone_sha256"]
                 and source.get("state_policy") == "continuous")
@@ -185,7 +197,8 @@ class M3EDSemanticFeatureDataset(Dataset[dict[str, Any]]):
         if tuple(label.shape) != self.label_size:
             raise ValueError(f"Semantic label size mismatch: {targets_path}")
         if self.readout_provenance:
-            shape = (384 * len(self.readout_provenance["stage_blocks"]),
+            levels = len(self.readout_provenance.get("stage_blocks", [12]))
+            shape = (384 * levels,
                      *(dim // self.patch_size for dim in self.label_size))
             if (not self._matches_readout(payload) or payload.get("timestamp") != timestamp
                     or value.shape != shape or value.dtype != torch.float16):

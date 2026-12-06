@@ -12,13 +12,14 @@ def semantic_worker_gpus(proc_root=Path('/proc')):
     """Keep the physical GPU assigned to a live Semantic worker during its CPU-only phases."""
     reserved = set()
     if proc_root.is_dir():
-        launcher = os.fsencode(PROJECT / 'tools/run_placement_semantic.py')
+        launchers = {os.fsencode(PROJECT / 'tools' / name) for name in (
+            'run_placement_semantic.py', 'run_encoder_only_semantic.py')}
         for process in proc_root.iterdir():
             if not process.name.isdecimal():
                 continue
             try:
                 argv = (process / 'cmdline').read_bytes().split(b'\0')
-                if launcher not in argv or b'--worker-result' not in argv:
+                if not launchers.intersection(argv) or b'--worker-result' not in argv:
                     continue
                 env = (process / 'environ').read_bytes().split(b'\0')
             except OSError:

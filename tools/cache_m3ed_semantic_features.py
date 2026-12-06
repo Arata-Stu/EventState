@@ -25,6 +25,7 @@ from event_state.segmentation.state_probe import forward_frames
 from event_state.training import load_checkpoint, load_checkpoint_config_metadata
 from event_state.training.factory import build_evaluation_runtime
 from event_state.training.data import build_validation_dataloader
+from event_state.dense.common_features import encoder_only_identity, validate_encoder_only
 
 
 FORMAT_VERSION = 1
@@ -41,6 +42,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--split-manifest", type=Path, default=DEFAULT_SPLIT)
     parser.add_argument("--role", choices=("train", "validation"), required=True)
     parser.add_argument("--features", nargs="+", choices=("z", "h"), default=("h",))
+    parser.add_argument("--encoder-only", action="store_true",
+                        help="Extract native z without running the final temporal module")
     parser.add_argument("--teacher-checkpoint", type=Path, default=None)
     parser.add_argument("--device", default="cuda")
     parser.add_argument("--overwrite", action="store_true")
@@ -99,6 +102,8 @@ def _batch_bool(batch: dict[str, Any], key: str) -> bool:
 
 def main() -> None:
     args = parse_args()
+    if args.encoder_only and set(args.features) != {"z"}:
+        raise ValueError("Encoder-only extraction requires --features z only")
     checkpoint = args.checkpoint.expanduser().resolve()
     prepared_root = args.prepared_root.expanduser().resolve()
     teacher_cache = args.teacher_cache_dir.expanduser().resolve()
@@ -117,6 +122,8 @@ def main() -> None:
     sequences = split.sequences(args.role)
     metadata = load_checkpoint_config_metadata(checkpoint)
     config = OmegaConf.create(metadata.config)
+    if args.encoder_only:
+        validate_encoder_only(metadata.config, args.features)
     if str(OmegaConf.select(config, "dataset.name", default="")).lower() != "m3ed":
         raise ValueError("Checkpoint is not configured for M3ED")
     _set(config, "dataset.root", str(prepared_root))
@@ -204,9 +211,18 @@ def main() -> None:
             events = batch["events"].to(runtime.device, non_blocking=True)
             # The paired probe uses identical one-frame calls for both policies.
             # Keep the historical clip path for ordinary continuous cache jobs.
-            outputs = (forward_frames(runtime.model, events, recurrent_state, args.state_policy)
-                       if args.include_activity or args.state_policy == "frame"
-                       else runtime.model(events, state=recurrent_state))
+            if args.encoder_only:
+                # Preserve the original frame/clip encoder call geometry and AMP context.
+                if args.include_activity or args.state_policy == "frame":
+                    z = torch.stack([runtime.model.encode_event(events[:, t])
+                                     for t in range(events.shape[1])], dim=1)
+                else:
+                    z = runtime.model.encode_event(events.flatten(0, 1)).unflatten(0, events.shape[:2])
+                outputs = {"z": z, "state": None}
+            else:
+                outputs = (forward_frames(runtime.model, events, recurrent_state, args.state_policy)
+                           if args.include_activity or args.state_policy == "frame"
+                           else runtime.model(events, state=recurrent_state))
             recurrent_state = detach_temporal_state(outputs.get("state"))
             frame_indices = batch["frame_indices"][0].detach().cpu()
             timestamps = batch["timestamps"][0].detach().cpu()
@@ -243,6 +259,7 @@ def main() -> None:
                     "state_policy": args.state_policy,
             "activity_format": ACTIVITY_FORMAT if args.include_activity else None,
                     "features": feature_maps,
+                    **encoder_only_identity(args.encoder_only),
                 }
                 if args.include_activity:
                     payload["event_activity"] = batch["event_activity"][0, local_index].reshape(grid_height, grid_width).cpu().bool()
@@ -258,6 +275,7 @@ def main() -> None:
                             and requested <= set(existing.get("features", {}))
                             and existing.get("state_policy") == args.state_policy
                             and existing.get("activity_format") == payload["activity_format"]
+                            and all(existing.get(k) == payload.get(k) for k in ("encoder_only", "readout"))
                             and (not args.include_activity or torch.equal(existing.get("event_activity", torch.empty(0)), payload["event_activity"]))
                         )
                     except (OSError, RuntimeError, TypeError, ValueError):
@@ -291,6 +309,7 @@ def main() -> None:
             "target_cache_metadata": target_metadata,
             "cached_frame_indices": sorted(records[sequence]["cached"]),
             "cached_frame_count": len(records[sequence]["cached"]),
+            **encoder_only_identity(args.encoder_only),
         }
         _atomic_json(sequence_metadata, destination_dir / "metadata.json")
         print(

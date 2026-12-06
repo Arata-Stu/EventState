@@ -114,6 +114,19 @@ class SemanticJobTests(unittest.TestCase):
         self.assertEqual(job["output"], str(self.args.output.resolve() / "attempt-01"))
         self.assertEqual(job["cache"], str(self.args.scratch.resolve() / "attempt-01"))
 
+    def test_encoder_only_z_has_separate_identity_and_preserves_matched_recipe(self):
+        before = set(self.args.project_root.rglob("*"))
+        job = semantic.build_semantic_job(self.args, feature="z", encoder_only=True)
+        self.assertEqual(before, set(self.args.project_root.rglob("*")))
+        self.assertEqual(job["identity"]["feature"], "z")
+        self.assertIs(job["identity"]["encoder_only"], True)
+        self.assertEqual(job["identity"]["readout"], "encoder_only_z")
+        self.assertEqual(job["cache_bytes"], 11 * (384 * 28 * 40 * 2 + 16384))
+        self.assertEqual(json.loads(self.args.baseline_semantic_config.read_text())["feature"], "h")
+        for feature in ("h", "stages"):
+            with self.subTest(feature=feature), self.assertRaisesRegex(ValueError, "requires feature z"):
+                semantic.build_semantic_job(self.args, feature=feature, encoder_only=True)
+
     def test_wrong_recipe_or_split_is_rejected(self):
         original = self.args.baseline_semantic_config.read_text()
         for key, value in (("feature", "z"), ("head_type", "nonlinear"), ("loss", "ce-dice"),
@@ -155,16 +168,20 @@ class SemanticJobTests(unittest.TestCase):
 
     def fake_wrapper(self, job):
         output, cache = Path(job["output"]), Path(job["cache"])
+        feature = job["identity"]["feature"]
+        readout = ({"encoder_only": True, "readout": "encoder_only_z",
+                    "backbone_sha256": job["identity"]["backbone_sha256"]}
+                   if job["identity"].get("encoder_only") else {})
         (output / "final").mkdir()
         (output / "final/last.pt").write_bytes(b"new final fitted head")
-        (output / "test_metrics.json").write_text(json.dumps(dict(role="test", feature="h", mIoU=.6)))
+        (output / "test_metrics.json").write_text(json.dumps(dict(role="test", feature=feature, mIoU=.6, **readout)))
         for sequence in job["identity"]["sources"]:
             directory = cache / sequence
             directory.mkdir(parents=True)
             (directory / "000001.pt").write_bytes(b"features")
             (directory / "metadata.json").write_text(json.dumps(dict(
-                state_policy="continuous", features=["h"], cached_frame_indices=[1],
-                checkpoint_sha256=job["identity"]["backbone_sha256"])))
+                state_policy="continuous", features=[feature], cached_frame_indices=[1],
+                checkpoint_sha256=job["identity"]["backbone_sha256"], **readout)))
 
     def fake_activity_report(self, job):
         groups = {name: dict(frames=1, valid_pixels=100, metrics=dict(mIoU=.6))
@@ -174,7 +191,11 @@ class SemanticJobTests(unittest.TestCase):
             head_sha256=semantic._sha(Path(job["output"]) / "final/last.pt"),
             activity_manifest=dict(manifest_sha256=job["identity"]["activity_manifest_sha256"]),
             state_policy_by_sequence={s: "continuous" for s in self.split["test"]})
-        return dict(role="test", feature="h", mIoU=.6, activity_evaluation=activity)
+        readout = ({"encoder_only": True, "readout": "encoder_only_z",
+                    "backbone_sha256": job["identity"]["backbone_sha256"]}
+                   if job["identity"].get("encoder_only") else {})
+        return dict(role="test", feature=job["identity"]["feature"], mIoU=.6,
+                    activity_evaluation=activity, **readout)
 
     def test_worker_keeps_refit_wrapper_and_activity_recipe_and_lock(self):
         job = semantic.build_semantic_job(self.args)
@@ -211,6 +232,75 @@ class SemanticJobTests(unittest.TestCase):
                 semantic.run_semantic_job(self.args, job)
         self.assertTrue((Path(job["output"]) / "job_identity.json").is_file())
         self.assertFalse((Path(job["output"]) / "_SUCCESS").exists())
+
+    def test_encoder_only_worker_routes_flag_and_keeps_readout_provenance(self):
+        job = semantic.build_semantic_job(self.args, feature="z", encoder_only=True)
+        calls = []
+        def run(command, **kwargs):
+            calls.append(command)
+            if command[0] == "bash":
+                self.fake_wrapper(job)
+            else:
+                Path(job["activity_report"]).write_text(json.dumps(self.fake_activity_report(job)))
+        with patch.dict(os.environ, CUDA_VISIBLE_DEVICES="1"), patch.object(semantic.subprocess, "run", side_effect=run):
+            result = semantic.run_semantic_job(self.args, job)
+        self.assertIn("--encoder-only", calls[0])
+        self.assertEqual(calls[0][calls[0].index("--feature") + 1], "z")
+        self.assertEqual(calls[1][calls[1].index("--feature") + 1], "z")
+        self.assertEqual(result["readout"], "encoder_only_z")
+        self.assertIs(result["encoder_only"], True)
+
+    def test_encoder_only_worker_rejects_unmarked_temporal_cache(self):
+        job = semantic.build_semantic_job(self.args, feature="z", encoder_only=True)
+        def run(command, **kwargs):
+            self.fake_wrapper(job)
+            sequence = next(iter(job["identity"]["sources"]))
+            path = Path(job["cache"]) / sequence / "metadata.json"
+            metadata = json.loads(path.read_text())
+            metadata.pop("encoder_only")
+            path.write_text(json.dumps(metadata))
+        with patch.dict(os.environ, CUDA_VISIBLE_DEVICES="1"), patch.object(semantic.subprocess, "run", side_effect=run):
+            with self.assertRaisesRegex(ValueError, "different Semantic feature cache"):
+                semantic.run_semantic_job(self.args, job)
+        self.assertFalse((Path(job["output"]) / "_SUCCESS").exists())
+
+    def test_encoder_only_worker_rejects_report_without_encoder_provenance(self):
+        job = semantic.build_semantic_job(self.args, feature="z", encoder_only=True)
+        def run(command, **kwargs):
+            if command[0] == "bash":
+                self.fake_wrapper(job)
+            else:
+                report = self.fake_activity_report(job)
+                report.pop("readout")
+                Path(job["activity_report"]).write_text(json.dumps(report))
+        with patch.dict(os.environ, CUDA_VISIBLE_DEVICES="1"), patch.object(semantic.subprocess, "run", side_effect=run):
+            with self.assertRaisesRegex(ValueError, "encoder-only readout"):
+                semantic.run_semantic_job(self.args, job)
+        self.assertFalse((Path(job["output"]) / "_SUCCESS").exists())
+
+    def test_encoder_only_cli_rejects_other_features_without_training_dependencies(self):
+        common = ["--checkpoint", "unused.pt", "--prepared-root", "unused", "--target-root", "unused",
+                  "--cache", "unused", "--output", "unused", "--encoder-only", "--features", "h"]
+        result = subprocess.run([sys.executable, "-S", str(ROOT / "tools/run_common_m3ed_semantic.py"), *common],
+                                cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn("--encoder-only with --features z alone", result.stderr)
+        result = subprocess.run(["bash", str(ROOT / "tools/run_dsec_semantic_frozen.sh"),
+                                 "--encoder-only", "--feature", "h"], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("--encoder-only requires --feature z", result.stderr)
+
+    def test_m3ed_phase_status_keeps_launcher_timing_and_device(self):
+        from tools.run_common_m3ed_semantic import update_worker_status
+        path = self.args.project_root / "worker.status.json"
+        path.write_text(json.dumps(dict(started_at=123.5, pid=456, gpu="2", phase="extracting",
+                                        remaining_cache_bytes=100)))
+        update_worker_status(path, phase="fitting", remaining_cache_bytes=0)
+        self.assertEqual(json.loads(path.read_text()), dict(started_at=123.5, pid=456, gpu="2",
+                                                          phase="fitting", remaining_cache_bytes=0))
+        path.write_text("partial old status")
+        update_worker_status(path, phase="fitting", remaining_cache_bytes=0)
+        self.assertEqual(json.loads(path.read_text()), dict(phase="fitting", remaining_cache_bytes=0))
 
     def test_activity_report_for_another_head_does_not_mark_job_success(self):
         job = semantic.build_semantic_job(self.args)

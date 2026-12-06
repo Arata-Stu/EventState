@@ -1,6 +1,8 @@
 # EventState セッション引き継ぎメモ
 
-最終更新: 2026-11-28
+最終更新: 2026-12-06
+
+2026-12-06、ユーザーが既存4条件のz用下流headを学習するコマンドを依頼し、DSEC・M3EDのencoder-only Semantic計8ジョブの一括実行を実装。対象はE1 Patchwise／E1 ConvLSTM／E2／b12skip、Stage 1は再利用して新規学習しない。cacheからhead・reportまで読み出しidentityを記録し、実際にLSTMを迂回する。起動はサーバー同期後 `bash tools/run_encoder_only_semantic.sh --follow 0,1,2`、出力は `outputs/stage2_encoder_only_semantic_20261206`、ログは `outputs/encoder_only_semantic_20261206.log`。空きGPUへ並列、完了済みheadを検証して再利用し、新規成功cacheだけ解放する。初期ETAはhの過去実測をproxyに3 GPU約5.2時間（待機・事前照合を除外）で、z完了実測から更新する。手順・制約は `docs/encoder_only_semantic.md`。ローカルは軽量検証のみで、実GPU・新スコアは未確認。
 
 2026-11-28、12層後だけのスキップ `E1_b12_skip` と4段スキップ `E1_b3_6_9_12_skip` を追加。DSEC・M3EDの計4ジョブでsmoke→Stage 1本学習→Semantic→全LSTM毎窓リセットを実行する。12層後は正規化済みViT特徴に射影済みLSTM出力を足す。起動はサーバー同期後に `bash tools/run_final_skip.sh --follow`、集計先は `outputs/stage2_final_skip_semantic_20261128/summary.json`。新条件の実GPU学習・評価は未実行。[条件と手順](lstm_placement_semantic.md)
 

@@ -11,6 +11,7 @@ FEATURE_CACHE_DIR=""
 OUTPUT_DIR=""
 TEACHER_CHECKPOINT=""
 FEATURE="h"
+ENCODER_ONLY=false
 GPU=0
 BATCH_SIZE=8
 EPOCHS=50
@@ -28,7 +29,7 @@ Usage:
   bash tools/run_dsec_semantic_frozen.sh \
     --checkpoint PATH --event-cache-dir PATH --labels-root PATH \
     --feature-cache-dir PATH --output-dir PATH \
-    [--feature z|h|concat|stages] [--teacher-checkpoint PATH] [--gpu N] \
+    [--feature z|h|concat|stages] [--encoder-only] [--teacher-checkpoint PATH] [--gpu N] \
     [--batch-size N] [--epochs N] [--num-workers N] [--seed N] \
     [--head-type linear|nonlinear|gep_patch] [--loss ce|ce-dice] \
     [--activity-active-weight FLOAT] [--activity-inactive-weight FLOAT]
@@ -37,6 +38,8 @@ The EventState checkpoint stays frozen. The script updates recurrent state on
 every frame, saves maps only at semantic-label frames, trains the segmentation
 head on the fixed 6/2 development split, and reports the untouched 3-sequence
 official test split. Completed cache sequences are skipped safely on restart.
+With --encoder-only --feature z, temporal modules are bypassed and only native
+encoder features are cached; that readout is recorded separately in cache/head provenance.
 EOF
 }
 
@@ -54,6 +57,7 @@ while [ "$#" -gt 0 ]; do
     --output-dir) OUTPUT_DIR=${2:?}; shift 2 ;;
     --teacher-checkpoint) TEACHER_CHECKPOINT=${2:?}; shift 2 ;;
     --feature) FEATURE=${2:?}; shift 2 ;;
+    --encoder-only) ENCODER_ONLY=true; shift ;;
     --gpu) GPU=${2:?}; shift 2 ;;
     --batch-size) BATCH_SIZE=${2:?}; shift 2 ;;
     --epochs) EPOCHS=${2:?}; shift 2 ;;
@@ -73,6 +77,9 @@ case "$FEATURE" in
   z|h|concat|stages) ;;
   *) fail "--feature must be z, h, concat, or stages" ;;
 esac
+if [ "$ENCODER_ONLY" = true ] && [ "$FEATURE" != z ]; then
+  fail "--encoder-only requires --feature z"
+fi
 case "$HEAD_TYPE" in
   linear|nonlinear|gep_patch) ;;
   *) fail "--head-type must be linear, nonlinear, or gep_patch" ;;
@@ -112,6 +119,9 @@ else
   FEATURES=("$FEATURE")
 fi
 CACHE_ARGS=(--state-policy continuous --device cuda)
+if [ "$ENCODER_ONLY" = true ]; then
+  CACHE_ARGS+=(--encoder-only)
+fi
 if [ -n "$TEACHER_CHECKPOINT" ]; then
   TEACHER_CHECKPOINT=$(cd "$(dirname "$TEACHER_CHECKPOINT")" && pwd -P)/$(basename "$TEACHER_CHECKPOINT")
   CACHE_ARGS+=(--teacher-checkpoint "$TEACHER_CHECKPOINT")

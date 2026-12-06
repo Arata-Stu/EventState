@@ -23,6 +23,7 @@ from event_state.losses.activity_weighting import ACTIVITY_FORMAT
 from event_state.models.temporal import detach_temporal_state
 from event_state.data.dsec_feature_source import RawGEPFeatureSource, validate_source
 from event_state.training import build_model, load_checkpoint, load_checkpoint_config_metadata
+from event_state.dense.common_features import encoder_only_identity, validate_encoder_only
 
 
 FORMAT_VERSION = 2
@@ -41,6 +42,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--split-manifest", type=Path, default=DEFAULT_SPLIT)
     parser.add_argument("--role", choices=("train", "val", "test"), required=True)
     parser.add_argument("--features", nargs="+", choices=("z", "h", "stages"), default=("h",))
+    parser.add_argument("--encoder-only", action="store_true",
+                        help="Extract native z without running the final temporal module")
     parser.add_argument("--state-policy", choices=("continuous", "frame"), default="continuous")
     parser.add_argument("--num-classes", type=int, choices=(11, 19), default=11)
     parser.add_argument("--device", default="cuda")
@@ -140,6 +143,8 @@ def _complete(destination: Path, expected: dict[str, Any], frame_indices: set[in
         "checkpoint_sha256",
         "checkpoint_step",
         "state_policy",
+        "encoder_only",
+        "readout",
         "features",
         "stage_blocks",
         "num_classes",
@@ -166,6 +171,8 @@ def _complete(destination: Path, expected: dict[str, Any], frame_indices: set[in
 def main() -> None:
     args = parse_args()
     requested = set(args.features)
+    if args.encoder_only and requested != {"z"}:
+        raise ValueError("Encoder-only extraction requires --features z only")
     if "stages" in requested and requested != {"stages"}:
         raise ValueError("Extract the stages readout in its own feature cache")
     if "stages" in requested and args.state_policy != "continuous":
@@ -183,6 +190,8 @@ def main() -> None:
 
     metadata = load_checkpoint_config_metadata(checkpoint)
     config = OmegaConf.create(metadata.config)
+    if args.encoder_only:
+        validate_encoder_only(metadata.config, requested)
     validate_source(config, event_cache, args.raw_event_root)
     if args.teacher_checkpoint is not None:
         teacher_checkpoint = str(args.teacher_checkpoint.expanduser().resolve())
@@ -269,6 +278,7 @@ def main() -> None:
                 },
                 "patch_size": int(model.event_encoder.patch_size),
                 "labeled_frame_indices": sorted(labeled_indices),
+                **encoder_only_identity(args.encoder_only),
             }
             if "stages" in requested:
                 sequence_metadata["stage_blocks"] = list(STAGE_BLOCKS)
@@ -296,7 +306,10 @@ def main() -> None:
                 normalized = _semantic_transform(events, config).to(device)
                 if args.state_policy == "frame":
                     recurrent_state = None
-                if "stages" in requested:
+                if args.encoder_only:
+                    outputs = {"z": model.encode_event(normalized).unsqueeze(1)}
+                    recurrent_state = None
+                elif "stages" in requested:
                     levels, recurrent_state = model.forward_depth_stages(normalized.unsqueeze(1), recurrent_state)
                 else:
                     outputs = model(normalized.unsqueeze(1), state=recurrent_state)
@@ -332,6 +345,7 @@ def main() -> None:
                     "state_policy": args.state_policy,
                     "event_window_us": OmegaConf.select(config, "dataset.event_window_us"),
                     "features": feature_maps,
+                    **encoder_only_identity(args.encoder_only),
                 }
                 if "stages" in requested:
                     identity["stage_blocks"] = list(STAGE_BLOCKS)
@@ -352,7 +366,7 @@ def main() -> None:
                     valid = (
                         isinstance(existing, dict)
                         and all(
-                            existing.get(key) == identity[key]
+                            existing.get(key) == identity.get(key)
                             for key in (
                                 "format_version",
                                 "activity_format",
@@ -363,6 +377,8 @@ def main() -> None:
                                 "checkpoint_sha256",
                                 "checkpoint_step",
                                 "state_policy",
+                                "encoder_only",
+                                "readout",
                             )
                         )
                         and requested <= set(existing.get("features", {}))
