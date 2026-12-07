@@ -18,6 +18,7 @@ from .data import CyclingDataIterator
 from .event_dropout import apply_temporal_event_dropout
 from .logging import TrainingLogger
 from .metrics import EventCountAnalysis, WeightedMean, frame_cosine, global_gradient_norm
+from .observation_mask import apply_observation_mask
 from .optim import WarmupCosineScheduler
 
 
@@ -508,6 +509,24 @@ class EventStateTrainer:
             h_loss_mask = h_activity_weights if h_loss_mask is None else h_activity_weights * h_loss_mask
             z_loss_mask = activity if z_loss_mask is None else activity * z_loss_mask
 
+        observation_mask = None
+        observation_mask_metrics = {}
+        observation_config = _value(self.training_config, "observation_mask", {})
+        if self.model.training and bool(_value(observation_config, "enabled", False)):
+            if event_dropout_mask is not None or bool(
+                _value(_value(self.config, "dataset"), "activity_mask", False)
+            ):
+                raise ValueError("Observation mask cannot be combined with event dropout or activity masks")
+            representation = _value(_value(self.config, "dataset"), "representation")
+            # _stream_forward has already joined Random and Stream clips here.
+            # Keep the source batch and RGB teacher unchanged, including all
+            # target tokens and their original equal loss weights.
+            events, observation_mask, observation_mask_metrics = apply_observation_mask(
+                events, config=observation_config,
+                normalize_mean=_value(representation, "normalize_mean"),
+                normalize_std=_value(representation, "normalize_std"),
+            )
+
         with self._autocast():
             # Every randomly sampled clip starts from an empty state. Since every sample in
             # DSECSequenceDataset belongs to exactly one sequence, state cannot cross a boundary.
@@ -618,6 +637,8 @@ class EventStateTrainer:
             "z_projected_frame_cosine": z_projected_frame_cosine,
             "h_projected_frame_cosine": h_projected_frame_cosine,
             "event_dropout_mask": event_dropout_mask,
+            "observation_mask": observation_mask,
+            "observation_mask_metrics": observation_mask_metrics,
         }
 
     def _component_gradient_norms(self) -> dict[str, float]:
@@ -725,6 +746,7 @@ class EventStateTrainer:
                 "z_projected_cosine": result["z_projected_frame_cosine"].mean(),
             }
             batch_metrics.update(result.get("teacher_history_metrics", {}))
+            batch_metrics.update(result.get("observation_mask_metrics", {}))
             if event_dropout_mask is not None:
                 batch_metrics["event_dropout_fraction"] = (
                     event_dropout_mask.float().mean()

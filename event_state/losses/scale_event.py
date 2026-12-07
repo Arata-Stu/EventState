@@ -9,6 +9,32 @@ from torch import Tensor, nn
 from .distillation import _validate_pair
 
 
+def relation_components(prediction: Tensor, target: Tensor, row_chunk_size: int,
+                        *, intra_enabled: bool = True, cross_enabled: bool = True) -> tuple[Tensor, Tensor]:
+    """ScaleEvent's per-frame structure losses with optional inactive terms omitted."""
+    student = F.normalize(prediction, dim=-1, eps=1e-12)
+    teacher = F.normalize(target, dim=-1, eps=1e-12)
+    n = student.shape[-2]
+    if n == 0:
+        raise ValueError("ScaleEvent requires non-empty tokens")
+    intra, cross = student.sum() * 0.0, student.sum() * 0.0
+    # Reference orientation: teacher @ student.T, gated by teacher Gram > .1.
+    for start in range(0, n, row_chunk_size):
+        q = teacher[..., start:start + row_chunk_size, :]
+        reference = (q @ teacher.transpose(-1, -2)).clamp_min(0)
+        keep = reference > 0.1
+        reference = reference * keep
+        fraction = q.shape[-2] / n
+        if intra_enabled:
+            k = student[..., start:start + row_chunk_size, :]
+            event_gram = (k @ student.transpose(-1, -2)).clamp_min(0) * keep
+            intra = intra + F.mse_loss(event_gram, reference) * fraction
+        if cross_enabled:
+            cross_gram = (q @ student.transpose(-1, -2)).clamp_min(0) * keep
+            cross = cross + F.mse_loss(cross_gram, reference) * fraction
+    return intra, cross
+
+
 class ScaleEventLoss(nn.Module):
     """Masked L1 + 10 intra-modal MSE + 4 cross-modal MSE.
 
@@ -33,24 +59,7 @@ class ScaleEventLoss(nn.Module):
                 raise ValueError("ScaleEvent mask weights must be finite and non-negative")
             prediction, target = prediction * weights, target * weights
         l1 = F.l1_loss(prediction, target)
-        student = F.normalize(prediction, dim=-1, eps=1e-12)
-        teacher = F.normalize(target, dim=-1, eps=1e-12)
-        n = student.shape[-2]
-        if n == 0:
-            raise ValueError("ScaleEvent requires non-empty tokens")
-        intra, cross = student.sum() * 0.0, student.sum() * 0.0
-        # Reference orientation: teacher @ student.T, gated by teacher Gram > .1.
-        for start in range(0, n, self.row_chunk_size):
-            q = teacher[..., start:start + self.row_chunk_size, :]
-            k = student[..., start:start + self.row_chunk_size, :]
-            reference = (q @ teacher.transpose(-1, -2)).clamp_min(0)
-            keep = reference > 0.1
-            reference = reference * keep
-            event_gram = (k @ student.transpose(-1, -2)).clamp_min(0) * keep
-            cross_gram = (q @ student.transpose(-1, -2)).clamp_min(0) * keep
-            fraction = q.shape[-2] / n
-            intra = intra + F.mse_loss(event_gram, reference) * fraction
-            cross = cross + F.mse_loss(cross_gram, reference) * fraction
+        intra, cross = relation_components(prediction, target, self.row_chunk_size)
         return {"loss": l1 + 10 * intra + 4 * cross,
                 "l1": l1, "intra": intra, "cross": cross}
 

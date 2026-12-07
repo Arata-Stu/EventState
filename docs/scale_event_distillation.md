@@ -1,5 +1,9 @@
 # ScaleEvent に合わせた z/h 蒸留
 
+## 観測後mask × Crossの4条件を実装（2026-12-07）
+
+ユーザー依頼により、下記の4条件比較を実装した。既定はM3EDで同じ既存E1_b12_skipの99,999更新重みから追加10,000更新、smoke99・z/h Semantic・同一h-head毎窓resetまで一括実行する。基本のcosine＋正規化MSEの重みを保ち、mask領域だけの追加重みは導入しない。局所maskはprefixでイベントがあったpatchだけを候補とし、suffix4窓を隠して回復1窓を残す。元の教師・入力batch・loss maskは変更しない。サーバー同期後 `bash tools/run_memory_ablation.sh --follow --gpus 0,1,2`。詳細な条件、完了印、保全と再実行、残り時間の範囲は [実行手順](memory_ablation.md)。Macで実GPU学習は実施していない。既存のIntra/Cross全4損失比較とは別出力であり、その完了状況は引き続き未確認。
+
 ## 再現の基準
 
 参照論文: [Scaling Dense Event-Stream Pretraining from Visual Foundation Models](https://arxiv.org/html/2603.03969v1)。

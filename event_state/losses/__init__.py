@@ -6,6 +6,7 @@ from .distillation import (
     distillation_loss,
     normalized_mse_loss,
 )
+from .cosine_relation import CosineRelationDistillationLoss
 from .z_distill import (
     DirectDINOObjective,
     DirectDinoObjective,
@@ -15,6 +16,7 @@ from .z_distill import (
 from .z_none import NoZObjective, NoneZObjective, ZNoneObjective, ZObjective
 
 __all__ = [
+    "CosineRelationDistillationLoss",
     "DirectDINOObjective",
     "DirectDinoObjective",
     "DirectDinoZObjective",

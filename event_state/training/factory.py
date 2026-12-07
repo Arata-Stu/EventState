@@ -14,7 +14,9 @@ import torch
 from torch import nn
 
 from .data import DataLoaders, build_dataloaders, build_validation_dataloader
+from .observation_mask import validate_observation_mask_config
 from .optim import WarmupCosineScheduler, build_optimizer
+from .warm_start import initialize_student
 
 
 def _value(config: Any, name: str, default: Any = None) -> Any:
@@ -57,9 +59,22 @@ def validate_config(config: Any) -> None:
 
     representation_type = str(_value(representation, "type", "gep_rgb"))
     loss_kind = str(_value(loss, "kind", "dense"))
-    if loss_kind not in {"dense", "scale_event"}:
-        raise ValueError("loss.kind must be dense or scale_event")
+    if loss_kind not in {"dense", "scale_event", "cosine_relation"}:
+        raise ValueError("loss.kind must be dense, scale_event or cosine_relation")
     activity_enabled = bool(_value(dataset, "activity_mask", False))
+    if loss_kind == "cosine_relation":
+        from event_state.losses.cosine_relation import CosineRelationDistillationLoss
+
+        if activity_enabled:
+            raise ValueError("cosine_relation requires dataset.activity_mask=false")
+        CosineRelationDistillationLoss(
+            cosine_weight=float(_value(_value(loss, "h_distill"), "cosine_weight", 1.0)),
+            mse_weight=float(_value(_value(loss, "h_distill"), "mse_weight", 0.0)),
+            intra_weight=float(_value(loss, "intra_weight", 0.0)),
+            cross_weight=float(_value(loss, "cross_weight", 0.0)),
+            row_chunk_size=_value(loss, "gram_row_chunk_size", 128),
+            gradient_diagnostics=_value(loss, "relation_gradient_diagnostics", False),
+        )
     h_activity_alpha = float(_value(_value(loss, "h_distill"), "activity_active_weight", 0.0))
     if not math.isfinite(h_activity_alpha) or not 0 <= h_activity_alpha <= 1:
         raise ValueError("h_distill.activity_active_weight must be finite and in [0, 1]")
@@ -252,6 +267,9 @@ def validate_config(config: Any) -> None:
     z_config = _value(loss, "z_objective")
     h_enabled = bool(_value(h_config, "enabled", False))
     z_type = str(_value(z_config, "type", "none")).lower()
+    validate_observation_mask_config(config)
+    if loss_kind == "cosine_relation" and (not h_enabled or z_type != "none"):
+        raise ValueError("cosine_relation comparison requires h distillation and z_objective.type=none")
     if z_type not in {"none", "direct_dino"}:
         raise NotImplementedError(
             "Phase 0/1 supports z_objective.type=none or direct_dino"
@@ -269,7 +287,7 @@ def validate_config(config: Any) -> None:
     z_scale = float(_value(z_config, "weight", 1.0))
     if any(weight < 0 for weight in (*h_weights, *z_weights, z_scale)):
         raise ValueError("Distillation weights must be non-negative")
-    if loss_kind == "dense" and h_enabled and not any(h_weights):
+    if loss_kind in {"dense", "cosine_relation"} and h_enabled and not any(h_weights):
         raise ValueError("Enabled h distillation requires a positive cosine or MSE weight")
     if z_type == "direct_dino" and ((loss_kind == "dense" and not any(z_weights)) or z_scale == 0):
         raise ValueError("Direct z distillation requires positive loss and objective weights")
@@ -305,7 +323,7 @@ def validate_config(config: Any) -> None:
             float(_value(sampling, 'random_weight', 1)) != float(_value(sampling, 'stream_weight', 1))):
             raise ValueError('Joined batching requires equal branch sizes and weights')
         if activity_enabled or bool(_value(_value(training, 'event_dropout', {}), 'enabled', False)):
-            raise ValueError('Joined batching currently supports unmasked distillation only')
+            raise ValueError('Joined batching does not support activity masks or temporal event dropout')
         if not bool(_value(teacher, 'cache_features', False)):
             raise ValueError('Joined batching currently requires cached image teacher features')
     if sampling_mode not in {"random", "stream", "mixed"}:
@@ -489,6 +507,28 @@ def _build_losses(config: Any) -> tuple[nn.Module, nn.Module]:
         chunk_size = int(_value(_value(config, "loss"), "gram_row_chunk_size", 128))
         return ScaleEventLoss(chunk_size), ScaleEventLoss(chunk_size)
 
+    if str(_value(_value(config, "loss"), "kind", "dense")) == "cosine_relation":
+        from event_state.losses.cosine_relation import CosineRelationDistillationLoss
+
+        loss = _value(config, "loss")
+        h_config = _value(loss, "h_distill")
+        z_config = _value(loss, "z_objective")
+        return (
+            CosineRelationDistillationLoss(
+                cosine_weight=float(_value(h_config, "cosine_weight", 1.0)),
+                mse_weight=float(_value(h_config, "mse_weight", 0.0)),
+                intra_weight=float(_value(loss, "intra_weight", 0.0)),
+                cross_weight=float(_value(loss, "cross_weight", 0.0)),
+                row_chunk_size=_value(loss, "gram_row_chunk_size", 128),
+                gradient_diagnostics=_value(loss, "relation_gradient_diagnostics", False),
+            ),
+            # The disabled z branch keeps the inexpensive historical alignment diagnostic.
+            DistillationLoss(
+                cosine_weight=float(_value(z_config, "cosine_weight", 1.0)),
+                mse_weight=float(_value(z_config, "mse_weight", 0.0)),
+            ),
+        )
+
     if bool(_value(_value(config, "dataset"), "activity_mask", False)):
         from event_state.losses.activity import ActivityDistillationLoss
 
@@ -520,6 +560,7 @@ def build_runtime(config: Any) -> RuntimeComponents:
     device = resolve_device(_value(config, "device", "auto"))
     dataloaders = build_dataloaders(config)
     model = _build_model(config).to(device)
+    initialize_student(model, config)
     teacher = _build_teacher(config)
     if teacher is not None:
         teacher = teacher.to(device)

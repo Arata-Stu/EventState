@@ -1,6 +1,8 @@
 # EventState セッション引き継ぎメモ
 
-最終更新: 2026-12-06
+最終更新: 2026-12-07
+
+2026-12-07、ユーザーの実装依頼により、観測後mask有無×Cross有無の4条件を実装。既定M3ED、E1 Encoder＋LSTM（h蒸留）・12層後1個スキップの既存99,999更新重みを同じSHAでmodel-only初期化し、optimizer/scheduler/状態は新規、smoke99→各追加10,000更新→z/h Semantic8件と同じh-headの毎窓resetを一括実行する。局所maskは学生だけに適用し、前半観測→後半4窓欠測→末尾1窓回復、clip確率0.5・空間25%目標、全teacher tokenの基本損失重みは全条件で固定。smokeでmask実適用・有限loss/grad・Cross稼働を検証してから進む。独立GPUへ並列、workerログ＋JST ETA、完了済み再照合、成功専用cacheのみ解放。サーバー同期後 `bash tools/run_memory_ablation.sh --follow --gpus 0,1,2`。結果は `outputs/stage2_memory_ablation_semantic_20261207/summary.json`、ログは `outputs/memory_ablation_20261207.log`。初期の見積可能分は3 GPU約9.5時間＋未計測の履歴reset等で、実測から更新する。途中のStage 1は保全して停止し、失敗後は別tagで新しい試行を作る。手順と制約は `docs/memory_ablation.md`。Macは軽量・構文検証のみ、実GPU数値と新スコアはサーバー起動時の確認待ち。
 
 2026-12-06、ユーザーが既存4条件のz用下流headを学習するコマンドを依頼し、DSEC・M3EDのencoder-only Semantic計8ジョブの一括実行を実装。対象はE1 Patchwise／E1 ConvLSTM／E2／b12skip、Stage 1は再利用して新規学習しない。cacheからhead・reportまで読み出しidentityを記録し、実際にLSTMを迂回する。起動はサーバー同期後 `bash tools/run_encoder_only_semantic.sh --follow 0,1,2`、出力は `outputs/stage2_encoder_only_semantic_20261206`、ログは `outputs/encoder_only_semantic_20261206.log`。空きGPUへ並列、完了済みheadを検証して再利用し、新規成功cacheだけ解放する。初期ETAはhの過去実測をproxyに3 GPU約5.2時間（待機・事前照合を除外）で、z完了実測から更新する。手順・制約は `docs/encoder_only_semantic.md`。ローカルは軽量検証のみで、実GPU・新スコアは未確認。
 
