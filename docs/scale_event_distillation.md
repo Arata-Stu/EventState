@@ -1,5 +1,9 @@
 # ScaleEvent に合わせた z/h 蒸留
 
+## 16/32窓と勾配範囲の比較を実装（2026-12-08）
+
+`E1_b12_skip_seq16` E1 Encoder＋LSTM（h蒸留）・12層後1個スキップ・16窓対照、`E1_b12_skip_seq32_d16` 同32窓・16窓ごとdetach、`E1_b12_skip_seq32` 同32窓・途中detachなしを実装。M3ED、各64窓/update、同じ元99,999更新重みから各追加10,000更新、encoder＋LSTM共同RGB蒸留、mask/Crossなし。旧mem_baseのStage 1と下流は照合後に参照元付きで再利用する。サーバー同期後 `bash tools/run_sequence_length.sh --follow --gpus 0,1,2` でsmoke→Stage 1追加学習→z/h Semantic→h毎窓resetまで実行する。[条件・予算・再利用・進捗・範囲](sequence_length_study.md)。実GPU・新精度は未測定、学習未起動。現在の条件と実行手順は上記の専用ドキュメントを正本とする。
+
 ## 観測後mask × Crossの4条件を実装（2026-12-07）
 
 ユーザー依頼により、下記の4条件比較を実装した。既定はM3EDで同じ既存E1_b12_skipの99,999更新重みから追加10,000更新、smoke99・z/h Semantic・同一h-head毎窓resetまで一括実行する。基本のcosine＋正規化MSEの重みを保ち、mask領域だけの追加重みは導入しない。局所maskはprefixでイベントがあったpatchだけを候補とし、suffix4窓を隠して回復1窓を残す。元の教師・入力batch・loss maskは変更しない。サーバー同期後 `bash tools/run_memory_ablation.sh --follow --gpus 0,1,2`。詳細な条件、完了印、保全と再実行、残り時間の範囲は [実行手順](memory_ablation.md)。Macで実GPU学習は実施していない。既存のIntra/Cross全4損失比較とは別出力であり、その完了状況は引き続き未確認。

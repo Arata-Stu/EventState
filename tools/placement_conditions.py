@@ -34,9 +34,12 @@ PLACEMENT_BLOCKS.update({skip: ((12,) if control == 'E1' else PLACEMENT_BLOCKS[c
 
 # These arms keep the same final residual LSTM and differ only in training.
 from tools.memory_ablation_conditions import CONDITIONS as MEMORY_ABLATION_CONDITIONS, label as memory_label
+from tools.sequence_length_conditions import CONDITIONS as SEQUENCE_LENGTH_CONDITIONS, label as sequence_label
 
 SKIP_CONTROLS.update({condition: 'E1' for condition in MEMORY_ABLATION_CONDITIONS})
 PLACEMENT_BLOCKS.update({condition: (12,) for condition in MEMORY_ABLATION_CONDITIONS})
+SKIP_CONTROLS.update({condition: 'E1' for condition in SEQUENCE_LENGTH_CONDITIONS})
+PLACEMENT_BLOCKS.update({condition: (12,) for condition in SEQUENCE_LENGTH_CONDITIONS})
 
 
 def relation_weights(condition, intra_weight=10.0, cross_weight=4.0):
@@ -49,6 +52,8 @@ def relation_weights(condition, intra_weight=10.0, cross_weight=4.0):
 
 
 def placement_label(condition: str) -> str:
+    if condition in SEQUENCE_LENGTH_CONDITIONS:
+        return sequence_label(condition)
     if condition in MEMORY_ABLATION_CONDITIONS:
         return memory_label(condition)
     layers = '・'.join(str(block) for block in PLACEMENT_BLOCKS[condition])

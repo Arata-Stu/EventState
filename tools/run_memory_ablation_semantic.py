@@ -2,6 +2,7 @@
 """Matched h/z Semantic heads and same-head history controls for the memory study."""
 import argparse
 from copy import copy
+from dataclasses import dataclass
 import fcntl
 import json
 import math
@@ -40,6 +41,27 @@ STUDY = "memory_ablation_semantic"
 def label(condition, feature):
     return conditions.label(condition) + ("・読み出しh（履歴保持）" if feature == "h"
                                          else "・推論はencoderのみ（z）")
+
+
+@dataclass(frozen=True)
+class SemanticContext:
+    """Explicit adapter for readout labels and a checked physical placement.
+
+    A different study may reuse extraction, receipts and history scoring without
+    mutating this module's condition registry or global functions.
+    """
+    study: str
+    label: object
+    history_condition: object = None
+    receipt_metadata: object = None
+
+
+def semantic_context(a):
+    return getattr(a, "semantic_context", None) or SemanticContext(STUDY, label)
+
+
+def readout_label(a, condition, feature):
+    return semantic_context(a).label(condition, feature)
 
 
 def requested_models(a):
@@ -114,7 +136,7 @@ def m3ed_command(a, checkpoint, cache, output, condition, feature):
         "--target-root", str(a.m3ed_target_root), "--statistics", str(a.statistics),
         "--cache", str(cache), "--output", str(output), "--features", feature,
         "--activity-manifest", str(a.activity_root / "m3ed.json"),
-        "--condition-label", label(condition, feature)]
+        "--condition-label", readout_label(a, condition, feature)]
     if feature == "z":
         command.append("--encoder-only")
     return command
@@ -225,7 +247,7 @@ def verify_head(a, dataset, condition, feature, checkpoint, attempt, *, cached_p
     reference = reference_rows()[dataset, "E1"]
     role = "test" if dataset == "dsec" else "validation"
     if (report.get("feature") != feature or report.get("role") != role
-            or activity.get("condition_label") != label(condition, feature)
+            or activity.get("condition_label") != readout_label(a, condition, feature)
             or activity.get("head_sha256") != sha256_file(head)
             or activity.get("state_policy_by_sequence") != reference["state_policy_by_sequence"]):
         raise ValueError("Different Semantic head, readout, or continuous evaluation")
@@ -261,7 +283,7 @@ def verify_head(a, dataset, condition, feature, checkpoint, attempt, *, cached_p
             or provenance.get("feature") != feature
             or project_path(config["feature_cache_dir"]).resolve() != cache.resolve()):
         raise ValueError("Saved feature provenance differs from the requested head")
-    return dict(dataset=dataset, condition=condition, label=label(condition, feature), feature=feature,
+    result = dict(dataset=dataset, condition=condition, label=readout_label(a, condition, feature), feature=feature,
         encoder_only=feature == "z", readout="encoder_only_z" if feature == "z" else "continuous_h",
         role=role, seed=0, global_step=a.steps, backbone=checkpoint["checkpoint"],
         checkpoint=checkpoint["checkpoint"], backbone_sha256=checkpoint["backbone_sha256"],
@@ -271,10 +293,20 @@ def verify_head(a, dataset, condition, feature, checkpoint, attempt, *, cached_p
         head_config_sha256=sha256_file(head.parent / "config.json"), head_recipe=recipe, mIoU=scores,
         comparison_hashes={k: activity[k] for k in HASHES}, feature_provenance=provenance,
         feature_provenance_path=str(proof_path), feature_provenance_sha256=sha256_file(proof_path))
+    placement = semantic_context(a).history_condition
+    if placement is not None:
+        result["history_condition"] = placement(condition)
+    enrich = semantic_context(a).receipt_metadata
+    if enrich is not None:
+        extra = enrich(condition, checkpoint)
+        if set(extra).intersection(result):
+            raise ValueError("Study metadata cannot override a verified Semantic identity")
+        result.update(extra)
+    return result
 
 
 def validate_history(receipt, value, reference):
-    validate_skip_scales(value, receipt["condition"])
+    validate_skip_scales(value, receipt.get("history_condition", receipt["condition"]))
     expected = dict(state_policy="reset_each_window", head_sha256=receipt["head_sha256"],
         backbone_sha256=receipt["backbone_sha256"], activity_manifest_sha256=reference["manifest_sha256"],
         comparison_hashes={k: reference[k] for k in HASHES}, continuous_report=receipt["report"],
@@ -317,7 +349,7 @@ def verify_saved(a, dataset, condition, feature, checkpoint):
 def verify_worker_inputs(a, dataset, condition, checkpoint):
     saved = read(a.output / "inputs.json")
     paths = {k: str(getattr(a, k)) for k in PATH_ARGS if k not in ("output", "scratch")}
-    if (saved.get("study") != STUDY or saved.get("steps") != a.steps
+    if (saved.get("study") != semantic_context(a).study or saved.get("steps") != a.steps
             or saved.get("cross_weight") != a.cross_weight or saved.get("scratch") != str(a.scratch)
             or saved.get("paths") != paths
             or saved.get("checkpoints", {}).get(f"{dataset}_{condition}") != checkpoint
@@ -344,13 +376,13 @@ def run_probe(a, dataset, condition, feature, checkpoint, lock_fd):
     if owner_path.exists():
         raise FileExistsError("Preserving an existing feature-cache owner")
     owner = dict(cache=str(cache), output=str(output), backbone_sha256=checkpoint["backbone_sha256"],
-                 feature=feature, study=STUDY)
+                 feature=feature, study=semantic_context(a).study)
     save(owner_path, owner)
     if dataset == "dsec":
         settings = copy(a)
         settings.output, settings.scratch, settings.parent_lock_fd = directory, cache.parent, lock_fd
         job = build_semantic_job(settings, checkpoint=Path(checkpoint["checkpoint"]), name=attempt,
-                                  label=label(condition, feature), feature=feature, encoder_only=feature == "z")
+                                  label=readout_label(a, condition, feature), feature=feature, encoder_only=feature == "z")
         job["name"] = key
         run_semantic_job(settings, job, status_callback=status)
     else:
@@ -363,7 +395,8 @@ def run_probe(a, dataset, condition, feature, checkpoint, lock_fd):
     if feature == "h":
         status(dict(phase="scoring same-head history reset", remaining_cache_bytes=0))
         from tools.evaluate_b3_skip_history import evaluate_history
-        evaluation = evaluate_history(dataset, result, a.activity_root / f"{dataset}.json", data_root=a.data)
+        history_receipt = dict(result, condition=result.get("history_condition", condition))
+        evaluation = evaluate_history(dataset, history_receipt, a.activity_root / f"{dataset}.json", data_root=a.data)
         validate_history(result, evaluation, reference_rows()[dataset, "E1"])
         history_path = output / "history.json"
         save(history_path, dict(identity=dict(head_sha256=result["head_sha256"],
@@ -381,7 +414,7 @@ def run_probe(a, dataset, condition, feature, checkpoint, lock_fd):
         shutil.rmtree(cache)
     owner_path.unlink(missing_ok=True)
     status(dict(phase="completed", remaining_cache_bytes=0))
-    print(f"[{key}] {label(condition, feature)} | mIoU={100 * result['mIoU']['all']:.3f}%", flush=True)
+    print(f"[{key}] {readout_label(a, condition, feature)} | mIoU={100 * result['mIoU']['all']:.3f}%", flush=True)
     return result
 
 
@@ -400,7 +433,7 @@ def write_summary(a, baseline, fitted, *, workers_finished=False):
             z_minus_E0_pp={g: 100 * (z["mIoU"][g] - baseline[ds]["mIoU"][g]) for g in GROUPS},
             h_minus_z_pp={g: 100 * (h["mIoU"][g] - z["mIoU"][g]) for g in GROUPS},
             history_gain_pp=h["history"]["continuous_minus_reset_pp"])
-    save(a.output / "summary.json", dict(study=STUDY, mIoU_unit="fraction", effect_unit="percentage points",
+    save(a.output / "summary.json", dict(study=semantic_context(a).study, mIoU_unit="fraction", effect_unit="percentage points",
         baseline=baseline, semantic=fitted, comparisons=comparisons,
         requested_jobs=[job_key(*job) for job in requested_jobs(a)]))
     marker = a.output / "_SUCCESS"

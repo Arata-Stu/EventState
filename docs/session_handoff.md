@@ -1,6 +1,8 @@
 # EventState セッション引き継ぎメモ
 
-最終更新: 2026-12-07
+最終更新: 2026-12-08
+
+2026-12-08、ユーザー依頼によりM3EDの16/32窓比較を実装。条件は `E1_b12_skip_seq16` 通常対照／`E1_b12_skip_seq32_d16` 32窓・16窓ごとdetach／`E1_b12_skip_seq32` 32窓・途中detachなし。全行E1 Encoder＋LSTM（h蒸留）・12層後1個スキップ、元99,999更新重みからmodel-only・fresh optimizer/scheduler/状態、smoke99→各追加10,000更新、64窓/update・mask/Crossなし。既存mem_baseのStage 1とz/h Semantic・h resetは元artifactとhash・設定・比較supportを照合して再利用し、通れば新規学習はStage 1の2条件とz/h4件＋h reset2件。未存在だけ新規対照へfallbackし、途中・異条件・破損は保全して停止する。サーバー同期後 `bash tools/run_sequence_length.sh --follow --gpus 0,1,2` で全工程実行、別端末は `--watch`。新規Stage 1はGPUごと並列、workerログとJST ETAは今回の実測から更新する。結果は `outputs/stage2_sequence_length_semantic_20261208/summary.json`、親ログ `outputs/sequence_length_20261208.log`。手順・再利用・失敗時の新tagは `docs/sequence_length_study.md`。自然低活動開始時1回resetや同一物体追跡は今回の自動評価には含めない。Macは軽量検証のみ、実GPU・VRAM・速度・新精度は未測定。学習は起動していない。
 
 2026-12-07、ユーザーの実装依頼により、観測後mask有無×Cross有無の4条件を実装。既定M3ED、E1 Encoder＋LSTM（h蒸留）・12層後1個スキップの既存99,999更新重みを同じSHAでmodel-only初期化し、optimizer/scheduler/状態は新規、smoke99→各追加10,000更新→z/h Semantic8件と同じh-headの毎窓resetを一括実行する。局所maskは学生だけに適用し、前半観測→後半4窓欠測→末尾1窓回復、clip確率0.5・空間25%目標、全teacher tokenの基本損失重みは全条件で固定。smokeでmask実適用・有限loss/grad・Cross稼働を検証してから進む。独立GPUへ並列、workerログ＋JST ETA、完了済み再照合、成功専用cacheのみ解放。サーバー同期後 `bash tools/run_memory_ablation.sh --follow --gpus 0,1,2`。結果は `outputs/stage2_memory_ablation_semantic_20261207/summary.json`、ログは `outputs/memory_ablation_20261207.log`。初期の見積可能分は3 GPU約9.5時間＋未計測の履歴reset等で、実測から更新する。途中のStage 1は保全して停止し、失敗後は別tagで新しい試行を作る。手順と制約は `docs/memory_ablation.md`。Macは軽量・構文検証のみ、実GPU数値と新スコアはサーバー起動時の確認待ち。
 

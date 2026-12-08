@@ -73,6 +73,35 @@ def validate_initialization_config(config, source_config, source_step):
         raise ValueError("training.initialize_from and training.resume cannot be combined")
     source = validate_source_config(source_config, source_step, current["dataset"]["name"], current["seed"])
     audit_common(current)
+    study = training.get("sequence_length_study")
+    if study is not None:
+        # This marker authorizes only the named M3ED clip/batch/detach recipe.
+        # The ordinary memory-study path below retains its exact-match policy.
+        from tools.sequence_length_conditions import ARMS, mask_recipe, loss_recipe
+        if not isinstance(study, str) or study not in ARMS or current["dataset"]["name"] != "m3ed":
+            raise ValueError("Unknown sequence-length study initialization policy")
+        arm = ARMS[study]
+        sampling = training.get("sampling", {})
+        temporal = current["model"]["temporal"]
+        if (current["dataset"].get("sequence_length") != arm["sequence_length"]
+                or temporal.get("detach_state_every") != arm["detach_state_every"]
+                or training.get("batch_size") != 2 * arm["branch_batch_size"]
+                or sampling.get("random_batch_size") != arm["branch_batch_size"]
+                or sampling.get("stream_batch_size") != arm["branch_batch_size"]
+                or training.get("observation_mask") != mask_recipe(study)
+                or any(current["loss"].get(k) != loss_recipe(study)[k]
+                       for k in ("kind", "intra_weight", "cross_weight", "gram_row_chunk_size"))
+                or current["loss"].get("h_distill") != source["loss"].get("h_distill")
+                or current["loss"].get("z_objective") != source["loss"].get("z_objective")):
+            raise ValueError("Sequence-length study changed an undeclared initialization recipe")
+        current["dataset"]["sequence_length"] = source["dataset"]["sequence_length"]
+        if "detach_state_every" in source["model"]["temporal"]:
+            temporal["detach_state_every"] = source["model"]["temporal"]["detach_state_every"]
+        else:
+            temporal.pop("detach_state_every", None)
+        training["batch_size"] = source["training"]["batch_size"]
+        sampling.update(random_batch_size=source["training"]["sampling"]["random_batch_size"],
+                        stream_batch_size=source["training"]["sampling"]["stream_batch_size"])
     for section in ("model", "optimizer"):
         if source[section] != current[section]:
             raise ValueError(f"Warm-start {section} must match the source recipe")
@@ -86,6 +115,27 @@ def validate_initialization_config(config, source_config, source_step):
         if source["training"].get(field) != training.get(field):
             raise ValueError(f"Warm-start training.{field} differs from the source")
     return source
+
+
+def initialization_signatures_match(saved, current_signature, config):
+    """Ignore only a declared training-only detach boundary in model signatures."""
+    saved, current = plain(saved), plain(current_signature)
+    if not isinstance(saved, Mapping) or not isinstance(current, Mapping):
+        return False
+    study = plain(config)["training"].get("sequence_length_study")
+    if study is not None:
+        from tools.sequence_length_conditions import ARMS
+        if not isinstance(study, str) or study not in ARMS:
+            return False
+        left = saved.get("model", {}).get("temporal", {})
+        right = current.get("model", {}).get("temporal", {})
+        if left.get("detach_state_every") is not None or right.get("detach_state_every") != ARMS[study]["detach_state_every"]:
+            return False
+        if "detach_state_every" in left:
+            right["detach_state_every"] = left["detach_state_every"]
+        else:
+            right.pop("detach_state_every", None)
+    return all(saved.get(k) == current.get(k) for k in ("model", "teacher"))
 
 
 def initialize_student(model, config):
@@ -111,7 +161,7 @@ def initialize_student(model, config):
     signatures = payload.get("config_signatures", {})
     saved = signatures.get("evaluation", {})
     canonical = critical_config(current, mode="evaluation")
-    if signatures.get("format_version") != 1 or any(saved.get(k) != canonical.get(k) for k in ("model", "teacher")):
+    if signatures.get("format_version") != 1 or not initialization_signatures_match(saved, canonical, current):
         raise ValueError("Source model/teacher signature differs from the current pretrained assets")
     if checkpoint_sha256(path) != expected:
         raise ValueError("Initialization checkpoint changed while loading")
