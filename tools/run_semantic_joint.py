@@ -22,7 +22,7 @@ from tools.b3_skip_progress import launch_and_follow
 from tools.common_depth_parallel import parse_gpus, run_parallel
 from tools.placement_gpu import idle_placement_gpus
 from tools.semantic_joint_protocol import (
-    GROUPS, POLICIES, SOURCE, STAMP, STUDY, TRAIN, VALIDATION, activity_manifest_file_sha256, checked_artifact,
+    DEFAULT_PRECISION, GROUPS, POLICIES, SOURCE, STAMP, STUDY, TRAIN, VALIDATION, activity_manifest_file_sha256, checked_artifact,
     compare_training, label, read, save, sha256_file, validate_plan, verify_plan_files,
 )
 
@@ -41,7 +41,7 @@ def parser():
     p.add_argument("--smoke-only", action="store_true")
     p.add_argument("--encoder-lr", type=float, default=1e-5)
     p.add_argument("--head-lr", type=float, default=1e-4)
-    p.add_argument("--precision", choices=("bf16", "fp32"), default="bf16")
+    p.add_argument("--precision", choices=("bf16", "fp32"), default=DEFAULT_PRECISION)
     p.add_argument("--review-root", type=Path, default=ROOT / "outputs/sequence_retention_review_20261209")
     p.add_argument("--data-root", type=Path, default=Path("/home/iASL/Arata_repo/dataset"))
     p.add_argument("--interval", type=int, default=30)
@@ -118,7 +118,7 @@ def build_plan(a):
                 precision=a.precision, gradient_clip=1.0,
                 loss="valid-pixel Semantic CE only; no RGB, mask or Cross loss",
                 selection="final fixed update; no validation selection", augmentation="none; native center crop",
-                module_mode="eval_with_gradients_dropout_disabled",
+                module_mode="eval_except_zero_dropout_lstm_train_with_gradients",
                 finite_policy="no GradScaler skips; fail on nonfinite loss/gradient",
                 random_candidates="T32 clips with at least one valid Semantic label",
                 initialization="same source backbone/head, fresh optimizer and recurrent state"),
@@ -151,6 +151,20 @@ def worker_command(job, status, result, plan_path):
     return command + (["--checkpoint", str(job["checkpoint"])] if evaluation else ["--stage", job["phase"]])
 
 
+def report_worker_failure_logs(jobs, state_dir):
+    """Surface the actual worker exception in the followed parent log."""
+    for job in jobs:
+        path = Path(state_dir) / (job["name"] + ".log")
+        try:
+            with path.open("rb") as stream:
+                stream.seek(max(0, path.stat().st_size - 32768))
+                lines = stream.read().decode(errors="replace").splitlines()[-60:]
+        except OSError:
+            continue
+        if lines:
+            print(f"[{job['name']}] worker log tail: {path}\n" + "\n".join(lines), flush=True)
+
+
 def dispatch(a, plan, phase, lock_fd, trained=None):
     verify_plan_files(plan)
     plan_path = a.output / "plan.json"
@@ -175,9 +189,13 @@ def dispatch(a, plan, phase, lock_fd, trained=None):
             job = next(j for j in jobs if j["name"] == name)
             checked_artifact(job["run"], plan_path, phase, job["policy"])
             complete[job["policy"]] = job["run"]
-        run_parallel(jobs, a.gpus, scratch=a.output, state_dir=state_dir,
-            worker_command=lambda job, status, result: worker_command(job, status, result, plan_path),
-            lock_fd=lock_fd, on_complete=finished, idle_devices=idle_placement_gpus)
+        try:
+            run_parallel(jobs, a.gpus, scratch=a.output, state_dir=state_dir,
+                worker_command=lambda job, status, result: worker_command(job, status, result, plan_path),
+                lock_fd=lock_fd, on_complete=finished, idle_devices=idle_placement_gpus)
+        except Exception:
+            report_worker_failure_logs(jobs, state_dir)
+            raise
     if set(complete) != set(POLICIES):
         raise RuntimeError("One comparison arm did not finish")
     verify_plan_files(plan)

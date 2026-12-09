@@ -9,6 +9,7 @@ from event_state.dense.protocol import sha256_file
 
 STUDY = "semantic_joint"
 STAMP = "20261209"
+DEFAULT_PRECISION = "fp32"  # sig-gpu5: Tesla V100, no native BF16 support.
 SOURCE = "E1_b12_skip_seq32"
 POLICIES = ("keep", "reset")
 GROUPS = ("all", "p00_20", "p20_40", "p40_60", "p60_80", "p80_100")

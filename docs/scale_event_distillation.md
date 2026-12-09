@@ -1,5 +1,7 @@
 # ScaleEvent に合わせた z/h 蒸留
 
+2026-12-09追記：共同微調整は初回SHA修正後にsmokeへ到達したが、子workerのcuDNN LSTM backward例外を受領。本学習/評価は未到達。原因の全体eval設定を修正し、併せて記録済みV100構成に合わせ既定FP32、実nn.LSTMだけdropout0のtrain mode（encoder/head eval・全3group勾配有効）へ修正した。再実行は旧planを上書きせず `bash tools/run_semantic_joint.sh --follow --gpus 0,1,2 --precision fp32 --tag 20261209_fp32`。集計先は `outputs/semantic_joint_20261209_fp32/summary.json`。学習予算と主評価は同じ。台帳§130と[現在の実行手順](semantic_joint_finetuning.md)を参照。以下のBF16既定・全体eval/未起動は実装当時の記録。
+
 ## Semantic CEの共同微調整を実装：履歴保持／毎窓resetを等予算比較（2026-12-09）
 
 [条件・一括実行・解釈](semantic_joint_finetuning.md)。既存T32 `E1_b12_skip_seq32` の同じcheckpointとh用linear headから、encoder＋LSTM＋headをSemantic CEだけで共同更新する。共通train3限定、公開val2評価、seed0、Random1＋Stream1の各32窓＝64窓/update。`E1_b12_skip_semft_keep` E1 Encoder＋LSTM（h蒸留）・12層後スキップ・Semantic共同微調整（履歴保持）はStream連続carry/clip境界detach、`E1_b12_skip_semft_reset` 同毎窓リセットは各窓None。未ラベル入力もforwardする。同一初期値・入力tensor・ラベル・scheduleのhashと、成功更新＝試行＝予定更新／実入力64×更新数を照合する。RGB・mask・Crossは加えず、今回は再帰表現へタスク誤差を返す効果に絞る。

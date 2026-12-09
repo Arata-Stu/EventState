@@ -170,3 +170,59 @@ def test_native_transform_uses_exact_center_rows_and_source_normalization():
 def test_invalid_normalization_fails(mean, std):
     with pytest.raises(ValueError, match="normalization"):
         joint.NativeM3EDTransform(mean, std)
+
+
+class TinyNativeLSTM(nn.Module):
+    """Use the production PatchwiseLSTM, including its actual nn.LSTM leaf."""
+    def __init__(self):
+        super().__init__()
+        from event_state.models.temporal.lstm import PatchwiseLSTM
+        self.event_encoder = nn.Sequential(nn.Linear(3, 4), nn.Dropout(.7))
+        self.temporal_model = PatchwiseLSTM(4, 4, 4)
+
+    def forward(self, events, state=None):
+        z = self.event_encoder(events.mean(dim=(-2, -1)))
+        z = z[:, :, None].expand(-1, -1, 22 * 40, -1)
+        u, state = self.temporal_model(z, state)
+        return dict(z=z, h=z + u, state=state)
+
+
+def native_lstm_backward(device, policy):
+    torch.manual_seed(28)
+    model = TinyNativeLSTM().to(device)
+    head = EventStateSegmentationHead(in_channels=4, num_classes=11,
+                                     output_size=(2, 3), head_type="linear").to(device)
+    mode = joint.configure_joint_training_mode(model, head)
+    assert not model.training and not head.training
+    assert not model.event_encoder[1].training
+    assert not model.temporal_model.training
+    assert model.temporal_model.lstm.training
+    assert mode["lstm_modules"] == [{"name": "temporal_model.lstm", "num_layers": 1,
+                                      "dropout": 0., "training": True}]
+    groups = joint.trainable_groups(model, head, dict(encoder_lr=.01, head_lr=.02))
+    optimizer = torch.optim.AdamW(groups, weight_decay=0)
+    initial = {g["name"]: [p.detach().clone() for p in g["params"]] for g in groups}
+    data = sample(3)
+    labels, support = joint.supervision(data)
+    loss, state = joint.branch_backward(model, head, data, labels, policy=policy,
+                                       state=None, denominator=support, device=device, precision="fp32")
+    assert loss > 0
+    joint.assert_finite_gradients(groups)
+    assert all(value > 0 for value in joint.gradient_norms(groups).values())
+    optimizer.step()
+    for group in groups:
+        assert any(not torch.equal(before, p) for before, p in zip(initial[group["name"]], group["params"]))
+    assert (state is None) == (policy == "reset")
+
+
+@pytest.mark.parametrize("policy", ["keep", "reset"])
+def test_real_patchwise_lstm_cpu_backward(policy):
+    native_lstm_backward("cpu", policy)
+
+
+@pytest.mark.skipif(not torch.cuda.is_available() or not torch.backends.cudnn.is_available(),
+                    reason="Requires a server CUDA GPU and cuDNN; CPU preflight skips this case")
+def test_real_patchwise_lstm_cuda_cudnn_backward():
+    with torch.backends.cudnn.flags(enabled=True):
+        for policy in ("keep", "reset"):
+            native_lstm_backward("cuda:0", policy)

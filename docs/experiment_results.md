@@ -3708,3 +3708,13 @@ M3ED共通train3のみで更新、公開val2評価、InternImage由来11クラ�
 原因はactivity manifestの内容を正規化したcanonical SHAをrawファイルSHAとしてassetsへ格納した実装ミス。`ActivityIndex.identity.manifest_sha256` はcanonical JSON SHA、既存Semantic `data_snapshots[path].sha256` はraw byte SHAであり、正常なpretty JSONでも通常一致しない。修正ではcanonical identityの元reviewとの一致と、raw SHAの元Semantic snapshotとの一致を別々に要求し、plan.assetsにはraw SHA、専用fieldにはcanonical identityを保存する。source検査の無効化・manifestや学習済み重みの変更はない。
 
 同じ不一致を再現するpretty JSON fixtureと、内容identity違い／書式だけ変更したraw不一致の拒否を追加。軽量41件とshell構文検証が通過。実サーバーのpreflight通過・Torch数値テスト・GPU smokeは未確認。今回のtraceはexecute前なので、この起動だけなら成果物削除やkill・新tagは不要で、修正同期後に同じコマンドを再実行する。別にplan/学習成果物が既存の場合は、その照合拒否を回避せず別tagを使う。
+
+## 130. Semantic共同微調整smokeのcuDNN LSTM逆伝播失敗と修正（2026-12-09）
+
+ユーザーから `dispatch→run_parallel` の `RuntimeError: smoke_keep: worker exited with status 1` と、続いて実子ログを受領。子ログは `/home/iASL/Arata_repo/EventState/outputs/semantic_joint_20261209/logs/smoke-65c33ea0dffc4181af53b4658404ebdd/smoke_keep.log`。[受領範囲・例外](evaluation_records/20261209_semantic_joint_smoke_failure_received.json)。M3ED共通train3／公開val2、seed0、§128と同じE1 Encoder＋LSTM（h蒸留）・12層後スキップT32初期重み/head、keep/reset両共同微調整、smoke各3・本学習各1,000更新予定。入力照合と起動前CPUテストを通過し、keep smokeのRandom branch `loss.backward()` で `RuntimeError: cudnn RNN backward can only be called in training mode`。全体evalのままなので最初のLSTM backwardで失敗し、keepのoptimizer更新は開始前。本学習と評価には未到達。`nll_loss2d` のdeterministic警告はwarn_onlyで、停止原因ではない。
+
+原因は`model.eval()`が実`nn.LSTM`もevalにし、cuDNN backwardに必要なtraining reserveを作れなかったこと。`configure_joint_training_mode`でencoder/headなどはevalのまま、実LSTM leafだけtrain modeにし、dropout0を検査する。加えて、引継ぎ§「学習サーバーGPU構成」と現行configにはsig-gpu5=Tesla V100 32GB×3/native BF16なしとあるので、既定をBF16からFP32へ訂正し、GradScaler skipなし・64入力/updateの厳密予算を維持する。今回の受領ログはBF16の起動チェックを通過しており、BF16非対応エラーで停止したとは説明しない。encoder/LSTM/headの学習パラメータ・CE・両条件の同予算という比較軸は変わらない。
+
+実production PatchwiseLSTMを使うCPU keep/reset2caseとCUDA/cuDNN1caseを追加し、小さいLinear再帰だけだったテスト範囲を補う。CUDAケースは起動前CPUテストではskipし、実GPUで別確認する。親ログにはworker失敗時の子ログ末尾60行を出すようにし、次の例外原因を親ログだけでも読める形にした。Macで軽量43件・構文を確認、追加Torch/CUDA数値テストと修正後のサーバー通過は未確認。
+
+今回の失敗はexecute内で、旧planは保存済み。実装SHA・精度・module modeが変わるので旧planを上書きせず、新tag `20261209_fp32` で両armを同じ初期値から実行する。コマンドは `bash tools/run_semantic_joint.sh --follow --gpus 0,1,2 --precision fp32 --tag 20261209_fp32`、集計先 `outputs/semantic_joint_20261209_fp32/summary.json`。旧ログ/partialは保持する。今回のcuDNN例外の原因は確定したが、修正後のサーバーsmoke通過・本学習精度は未確認。

@@ -62,6 +62,35 @@ def make_head(config, *, device="cpu"):
                                      output_size=size, head_type="linear").to(device)
 
 
+def configure_joint_training_mode(model, head):
+    """Disable stochastic layers while retaining cuDNN LSTM backward support.
+
+    cuDNN requires the actual nn.LSTM to execute in training mode to allocate
+    backward reserve space. Its dropout must be zero, so enabling that leaf
+    changes no stochastic behavior. All other modules remain in eval mode;
+    trainable_groups separately enables encoder/temporal/head gradients.
+    """
+    model.eval()
+    head.eval()
+    recurrent = [(name, module) for name, module in model.named_modules()
+                 if isinstance(module, torch.nn.LSTM)]
+    if not recurrent:
+        raise ValueError("Joint native model must contain an nn.LSTM")
+    for name, module in recurrent:
+        if module.dropout != 0 or module.num_layers < 1:
+            raise ValueError(f"Joint LSTM must have zero dropout and positive layer count: {name}")
+    for _, module in recurrent:
+        module.train(True)
+    if any(module.training and not isinstance(module, torch.nn.LSTM)
+           for module in model.modules()) or any(module.training for module in head.modules()):
+        raise RuntimeError("Only zero-dropout nn.LSTM leaves may use training mode")
+    return {"module_mode": "eval_except_zero_dropout_lstm_train_with_gradients",
+            "lstm_modules": [{"name": name, "num_layers": module.num_layers,
+                              "dropout": float(module.dropout), "training": module.training}
+                             for name, module in recurrent],
+            "non_lstm_training_modules": 0, "head_training": False}
+
+
 def load_initialization(plan, *, device="cpu"):
     from event_state.training import load_checkpoint_config_metadata
 

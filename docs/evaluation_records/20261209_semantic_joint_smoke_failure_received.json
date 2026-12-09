@@ -1,0 +1,38 @@
+{
+  "received_date_jst": "2026-12-09",
+  "study": "semantic_joint",
+  "dataset": "m3ed",
+  "seed": 0,
+  "split": "m3ed_semantic_common_v1 train3/public val2",
+  "source": "E1_b12_skip_seq32",
+  "conditions": [
+    "E1_b12_skip_semft_keep",
+    "E1_b12_skip_semft_reset"
+  ],
+  "server_root": "/home/iASL/Arata_repo/EventState",
+  "output": "/home/iASL/Arata_repo/EventState/outputs/semantic_joint_20261209",
+  "worker_log": "/home/iASL/Arata_repo/EventState/outputs/semantic_joint_20261209/logs/smoke-65c33ea0dffc4181af53b4658404ebdd/smoke_keep.log",
+  "received_error": "RuntimeError: smoke_keep: worker exited with status 1",
+  "stage": "smoke",
+  "parent_flow_inference": "Source verification and CPU tests returned successfully before smoke dispatch",
+  "worker_exception_received": true,
+  "actual_update_count": 0,
+  "full_training_reached": false,
+  "evaluation_reached": false,
+  "independently_identified_compatibility_defects": [
+    "BF16 default conflicts with recorded Tesla V100 hardware",
+    "model.eval disables training-mode cuDNN LSTM reserve needed for backward"
+  ],
+  "fixes": [
+    "FP32 default",
+    "actual nn.LSTM leaves in training mode with zero dropout; encoder/head eval with gradients",
+    "automatically mirror failed worker log tail to parent log"
+  ],
+  "retry_tag": "20261209_fp32",
+  "server_retry_verified": false,
+  "worker_exception": "RuntimeError: cudnn RNN backward can only be called in training mode",
+  "failure_location": "Random branch loss.backward(), before optimizer.step()",
+  "confirmed_cause": "model.eval() also put nn.LSTM in eval, so cuDNN forward did not retain its training reserve for backward",
+  "warning_not_fatal": "nll_loss2d deterministic implementation warning with warn_only=True",
+  "bf16_check_passed_in_received_run": true
+}

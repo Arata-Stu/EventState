@@ -39,7 +39,7 @@ def main():
     from event_state.dense.protocol import sha256_file
     from event_state.segmentation.joint_training import (
         JointSchedule, assert_finite_gradients, branch_backward, build_training_data,
-        canonical_hash, detach_state, gradient_norms, load_initialization,
+        canonical_hash, configure_joint_training_mode, detach_state, gradient_norms, load_initialization,
         sample_identity, supervision, trainable_groups,
     )
     from event_state.training.checkpoint import atomic_torch_save
@@ -86,6 +86,7 @@ def main():
     records = []
     data_identity = {}
     source_config = head_config = None
+    mode_identity = None
     failure = None
 
     def status(message, **extra):
@@ -131,7 +132,8 @@ def main():
                     rgb_distillation_weight=0, masks=False, augmentations=False,
                     normalization="source Stage1 GEP statistics; explicit native rows 4:356 crop",
                     feature_rounding="none in joint training", head_training_precision=settings["precision"],
-                    module_mode="eval_with_gradients_dropout_disabled",
+                    module_mode="eval_except_zero_dropout_lstm_train_with_gradients",
+                    module_mode_identity=mode_identity,
                     updated_parameter_groups=["encoder", "temporal", "head"],
                     frozen_parameter_groups=["h_projector", "z_projector"],
                     gradient_scaler=False, nonfinite_policy="abort_before_next_schedule_item",
@@ -172,10 +174,9 @@ def main():
         model, head, source_config, head_config = load_initialization(plan, device=device)
         data, candidates, stream_groups, data_identity = build_training_data(plan, source_config)
         schedule = JointSchedule(candidates, stream_groups, seed=settings["seed"])
-        # eval() disables stochastic layers; it does not disable autograd.
-        # This ViT/LSTM/linear-head model has no running BatchNorm statistics.
-        model.eval()
-        head.eval()
+        # Actual cuDNN LSTM leaves require train mode for backward reserve;
+        # zero dropout is checked and every other module remains in eval.
+        mode_identity = configure_joint_training_mode(model, head)
         groups = trainable_groups(model, head, settings)
         optimizer = torch.optim.AdamW(groups, weight_decay=settings["weight_decay"])
         parameters = [p for group in groups for p in group["params"]]

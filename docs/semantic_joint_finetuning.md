@@ -15,8 +15,8 @@
 - seed0。各更新T32×Random1＋Stream1＝64入力窓。Randomは有効ラベルを含むclip、Streamは系列内連続clip。未ラベル窓も必ずforwardして状態を更新する。Streamの系列末32窓未満の端数は利用せず、除外数を記録する。
 - 既定smoke各3更新→**初期値へ戻して**本学習各1,000更新＝64,000入力窓。smoke重みは本学習へ引き継がない。両条件とも同一初期重み・head、fresh AdamW、encoder/LSTM LR `1e-5`、head LR `1e-4`、weight decay `0.01`、勾配clip `1.0`、一定LR。
 - 損失は2branch合計の有効ラベル画素数で正規化したSemantic CEだけ。RGB蒸留・mask・Crossは加えない。RGB教師はforwardせず、教師特徴cacheも読まない。蒸留projectorは更新対象外。
-- augmentationなし。元GEP360×640を行4:356へ明示的crop、元Stage 1統計で正規化。モデルはeval modeのまま勾配を有効にしてencoder／LSTM／headを更新し、dropout/drop-pathの乱数消費差を避ける。eval modeは重み凍結ではない。
-- BF16、GradScalerなし。非有限loss／勾配／更新重みでは停止し、入力を飛ばして続けない。実際のschedule・正規化入力tensor・ラベル内容／支持画素・初期値のhashと、成功更新数＝optimizer試行数＝予定更新数・実入力64×更新数が両条件で一致することを親が要求する。CUDA演算のbitwise決定性までは保証しない。
+- augmentationなし。元GEP360×640を行4:356へ明示的crop、元Stage 1統計で正規化。encoder／headはeval mode、実`nn.LSTM`だけcuDNN backwardに必要なtraining modeにし、LSTM dropout=0を検査する。これでdropout/drop-pathを無効にしたままencoder／LSTM／headへ勾配を返す。全体をevalにしたままではcuDNN LSTM backwardを実行できないため、実セルのmodeを個別設定する。
+- **既定FP32、GradScalerなし**。引き継ぎのsig-gpu5はTesla V100×3でnative BF16非対応のため、旧BF16既定を訂正した。BF16は対応GPUで明示指定した場合だけ使う。非有限loss／勾配／更新重みでは停止し、入力を飛ばして続けない。実際のschedule・正規化入力tensor・ラベル内容／支持画素・初期値のhashと、成功更新数＝optimizer試行数＝予定更新数・実入力64×更新数が両条件で一致することを親が要求する。CUDA演算のbitwise決定性までは保証しない。
 - 最初の更新でencoder／LSTM／headそれぞれに非ゼロ勾配と実際の重み変化を要求する。本学習checkpointは固定最終更新で選び、val-best選択はしない。初期h headは過去に公開valで選択された既存headであり、完全な未使用holdoutではない。
 
 ## サーバーで一括実行
@@ -26,20 +26,21 @@
 ```bash
 cd /home/iASL/Arata_repo/EventState &&
 git pull --ff-only &&
-bash tools/run_semantic_joint.sh --follow --gpus 0,1,2
+bash tools/run_semantic_joint.sh --follow --gpus 0,1,2 \
+  --precision fp32 --tag 20261209_fp32
 ```
 
 既存処理を停止せず、空きGPUに2条件を別々に割り当てる。最大2 GPU並列、空きが1枚なら順次処理。起動時にサーバーCPUの小tensorテストを実行後、両smoke→両本学習→両評価→入力・予算・支持の照合とsummary保存まで実行する。
 
-ログは `outputs/semantic_joint_20261209.log` に保存し、起動端末へ継続表示する。Ctrl+Cは表示だけを終了し、バックグラウンド処理は継続する。
+上のコマンドのログは `outputs/semantic_joint_20261209_fp32.log` に保存し、起動端末へ継続表示する。Ctrl+Cは表示だけを終了し、バックグラウンド処理は継続する。ワーカーが例外終了した場合は末尾60行も親ログへ自動表示する。
 
 ```bash
 # 別端末で状態・ETAを追跡
 cd /home/iASL/Arata_repo/EventState
-bash tools/run_semantic_joint.sh --watch --gpus 0,1,2
+bash tools/run_semantic_joint.sh --watch --gpus 0,1,2 --tag 20261209_fp32
 
 # 生ログを追跡
-tail -n 60 -F outputs/semantic_joint_20261209.log
+tail -n 60 -F outputs/semantic_joint_20261209_fp32.log
 ```
 
 残り時間とJST終了見込みは、現在工程の実測速度から各workerで更新する。未計測の後工程、GPU待ち、最終照合は分け、未計測なのに全体終了時刻を確定しない。今回の共同微調整は旧凍結head学習と計算量が異なり、旧所要時間をそのまま転用しない。
@@ -50,9 +51,10 @@ bash tools/run_semantic_joint.sh --plan
 bash tools/run_semantic_joint.sh --preflight
 
 # smokeだけで終了
-bash tools/run_semantic_joint.sh --follow --gpus 0,1,2 --smoke-only
+bash tools/run_semantic_joint.sh --follow --gpus 0,1,2 --smoke-only \
+  --precision fp32 --tag 20261209_fp32
 
-# BF16非対応GPUでは、明示的に別plan/出力先へ切り替える
+# 旧BF16 planのsmoke失敗後も元成果物を残し、FP32の別planへ切り替える
 bash tools/run_semantic_joint.sh --follow --gpus 0,1,2 \
   --precision fp32 --tag 20261209_fp32
 
@@ -62,6 +64,13 @@ bash tools/run_semantic_joint.sh --follow --gpus 0,1,2 \
 ```
 
 同一コマンドの再実行は、成功印・plan SHA・全成果物SHAを照合した完成済み工程を再利用する。未完了attemptは保全して新attemptで初期値から再開する。optimizer／状態の途中resumeは行わない。同じtagで予算・LR・精度・元入力が変わった場合は停止する。
+
+smokeへ進んだ旧 `semantic_joint_20261209/` にはplanが保存されている。精度とLSTM modeの修正後はこれを上書きせず、上記の新tag `20261209_fp32` を使う。元の失敗ログ・partialは保持する。実`PatchwiseLSTM`のCPU／CUDA backwardテストを追加している（CUDAケースはCPU起動前テストでskip、実GPU確認は別）。必要なら空きGPU上で単独確認できる。
+
+```bash
+CUDA_VISIBLE_DEVICES=0 env/bin/python -m pytest -q \
+  tests/test_semantic_joint_training_server.py::test_real_patchwise_lstm_cuda_cudnn_backward
+```
 
 2026-12-09の初回起動は、活動manifestのcanonical内容SHAとファイルSHAの混同でplan保存前に停止した（台帳§129）。この不具合は、内容identityと元Semantic snapshotのraw SHAを区別して両方照合するよう修正済み。このtraceだけなら修正を同期して同じコマンドを再実行でき、既存データや出力を削除する必要はない。修正前後でmanifest本体や元学習済み重みは変更しない。
 
@@ -76,7 +85,7 @@ bash tools/run_semantic_joint.sh --follow --gpus 0,1,2 \
 主判定は保持学習の絶対認識精度と、reset学習に対する差。同じkeep-trained headの保持−reset差だけが増えても、reset側の悪化で説明できる場合は保持改善としない。現在zを強めるだけでタスク精度が上がる可能性もあり、自然区間の保持と更新を合わせて確認する。
 
 ```text
-outputs/semantic_joint_20261209/
+outputs/semantic_joint_20261209_fp32/
   plan.json
   status.json
   smoke/{keep,reset}/attempt-*/

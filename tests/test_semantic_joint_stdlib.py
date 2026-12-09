@@ -1,5 +1,7 @@
 """Portable paired-budget, publication and orchestration regression checks."""
 import json
+import io
+from contextlib import redirect_stdout
 from pathlib import Path
 import subprocess
 import sys
@@ -37,6 +39,22 @@ class SemanticJointPortableTests(unittest.TestCase):
         self.assertEqual(r.returncode,0,r.stderr)
         self.assertIn("1000 updates/arm",r.stdout)
         self.assertIn("64 windows/update",r.stdout)
+        self.assertIn("fp32; then val2",r.stdout)
+
+    def test_default_precision_supports_the_recorded_v100_server(self):
+        self.assertEqual(runner.parser().parse_args([]).precision,"fp32")
+        self.assertEqual(runner.parser().parse_args(["--precision","bf16"]).precision,"bf16")
+
+    def test_parent_surfaces_the_bounded_worker_traceback(self):
+        directory=self.root/"logs";directory.mkdir()
+        (directory/"smoke_keep.log").write_text("old progress\n"*100+"Traceback (most recent call last):\nRuntimeError: actual CUDA failure\n")
+        stream=io.StringIO()
+        with redirect_stdout(stream):
+            runner.report_worker_failure_logs([dict(name="smoke_keep"),dict(name="not_started")],directory)
+        text=stream.getvalue()
+        self.assertIn("RuntimeError: actual CUDA failure",text)
+        self.assertIn("smoke_keep.log",text)
+        self.assertLessEqual(len(text.splitlines()),61)
 
     def test_budget_rejects_sample_loss_and_initialization_drift(self):
         for key,value in (("schedule_sha256","other"),("label_support_sha256","other"),
