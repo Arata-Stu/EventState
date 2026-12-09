@@ -1,0 +1,86 @@
+{
+  "received_date": "2026-12-06",
+  "source": "user_pasted_server_Q1_history_summary",
+  "server_project": "/home/iASL/Arata_repo/EventState",
+  "output_root": "outputs/stage2_final_skip_semantic_20261128",
+  "summary_path": "outputs/stage2_final_skip_semantic_20261128/summary.json",
+  "seed": 0,
+  "stage1": {
+    "updates": 99999,
+    "train_sequences": {"dsec": 35, "m3ed": 3}
+  },
+  "evaluation": {
+    "dsec": "official test3; frozen backbone; head6train/2dev then8train refit",
+    "m3ed": "public val2; frozen backbone; head3train; InternImage pseudo-labels; val-best head",
+    "feature": "final h before distillation projector; linear Semantic head",
+    "group": "p00_20",
+    "group_definition": "whole-image event rate below the fixed Stage1-train p20 boundary; not an explicit traffic-light-stop label",
+    "history_control": "same backbone and head within each condition; all active LSTM h/c reset before every event window",
+    "baseline_note": "E1_b12_skip is the single residual LSTM, not the older non-skip E1 with M3ED Q1 29.109403 percent"
+  },
+  "precision": {
+    "printed_mIoU_percent_decimals": 3,
+    "printed_history_gain_pp_decimals": 3,
+    "rounding_note": "Continuous, reset and gain were rounded independently. DSEC four-stage displayed subtraction is 2.587 pp versus the reported gain 2.586 pp; retain the reported gain without overwriting it."
+  },
+  "provenance_limit": "User-pasted values from saved server summary. Raw JSON, weights and support hashes were not independently retrieved in this turn.",
+  "results": [
+    {
+      "dataset": "dsec",
+      "condition": "E1_b12_skip",
+      "label": "E1 Encoder＋LSTM（h蒸留）・Patchwise LSTM（12層後1個スキップ）",
+      "split": "official test3",
+      "history_path": "outputs/stage2_final_skip_semantic_20261128/dsec_E1_b12_skip/history.json",
+      "continuous_mIoU_percent": 56.615,
+      "reset_each_window_mIoU_percent": 55.651,
+      "continuous_minus_reset_pp": 0.964
+    },
+    {
+      "dataset": "dsec",
+      "condition": "E1_b3_6_9_12_skip",
+      "label": "E1 Encoder＋LSTM（h蒸留）・Patchwise LSTM（3・6・9・12層後4段スキップ）",
+      "split": "official test3",
+      "history_path": "outputs/stage2_final_skip_semantic_20261128/dsec_E1_b3_6_9_12_skip/history.json",
+      "continuous_mIoU_percent": 57.633,
+      "reset_each_window_mIoU_percent": 55.046,
+      "continuous_minus_reset_pp": 2.586
+    },
+    {
+      "dataset": "m3ed",
+      "condition": "E1_b12_skip",
+      "label": "E1 Encoder＋LSTM（h蒸留）・Patchwise LSTM（12層後1個スキップ）",
+      "split": "public val2",
+      "history_path": "outputs/stage2_final_skip_semantic_20261128/m3ed_E1_b12_skip/history.json",
+      "continuous_mIoU_percent": 27.845,
+      "reset_each_window_mIoU_percent": 26.815,
+      "continuous_minus_reset_pp": 1.030
+    },
+    {
+      "dataset": "m3ed",
+      "condition": "E1_b3_6_9_12_skip",
+      "label": "E1 Encoder＋LSTM（h蒸留）・Patchwise LSTM（3・6・9・12層後4段スキップ）",
+      "split": "public val2",
+      "history_path": "outputs/stage2_final_skip_semantic_20261128/m3ed_E1_b3_6_9_12_skip/history.json",
+      "continuous_mIoU_percent": 29.679,
+      "reset_each_window_mIoU_percent": 28.064,
+      "continuous_minus_reset_pp": 1.615
+    }
+  ],
+  "four_minus_single_from_printed_values_pp": {
+    "dsec": {
+      "continuous": 1.018,
+      "reset_each_window": -0.605,
+      "history_gain": 1.622
+    },
+    "m3ed": {
+      "continuous": 1.834,
+      "reset_each_window": 1.249,
+      "history_gain": 0.585
+    }
+  },
+  "interpretation_limits": [
+    "Between-condition differences include separately trained weights and heads, so this decomposition does not isolate a causal contribution of extra memory stages or parameter count.",
+    "Per-window reset measures dependence on preceding windows and includes reset-related distribution change; it does not establish long-term retention or recognition during traffic-light stops.",
+    "Single seed; no statistical significance or multi-seed reproducibility established."
+  ]
+}

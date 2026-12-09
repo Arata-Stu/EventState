@@ -1,0 +1,305 @@
+{
+  "received_date": "2026-12-09",
+  "source": "user_pasted_server_sequence_length_summary",
+  "server_project": "/home/iASL/Arata_repo/EventState",
+  "summary_path": "outputs/stage2_sequence_length_semantic_20261208/summary.json",
+  "seed": 0,
+  "model": "E1 Encoder＋LSTM（h蒸留）・Patchwise LSTM・12層後1個スキップ",
+  "stage1": {
+    "dataset": "m3ed",
+    "train_sequences": 3,
+    "source_global_step": 99999,
+    "additional_successful_updates": 10000,
+    "smoke_updates": 99,
+    "frames_per_optimizer_attempt": 64,
+    "initial_checkpoint": "outputs/stage1_final_skip_full_20261128/m3ed_E1_b12_skip_w1/checkpoints/step_00099999.pt",
+    "initialization": "same model weights; fresh optimizer/scheduler/stream state",
+    "output_root": "outputs/stage1_sequence_length_full_20261208",
+    "actual_optimizer_attempts": null,
+    "actual_optimizer_skips": null,
+    "actual_input_frames_seen": null,
+    "observation_mask": false,
+    "cross_weight": 0,
+    "base_h_cosine_weight": 1,
+    "base_h_normalized_mse_weight": 1
+  },
+  "evaluation": {
+    "split": "M3ED public validation2",
+    "sequences": [
+      "car_urban_day_rittenhouse",
+      "car_urban_day_ucity_small_loop"
+    ],
+    "targets": "InternImage 11-class pseudo-labels",
+    "head": "frozen backbone; dedicated linear CE z/h heads; seed0; 50epoch val-best",
+    "z": "encoder-only",
+    "h": "continuous history",
+    "reset": "same h head/backbone; reset all temporal states before every window",
+    "groups": [
+      "all",
+      "p00_20",
+      "p20_40",
+      "p40_60",
+      "p60_80",
+      "p80_100"
+    ],
+    "group_note": "Q1 is whole-image event activity, not same-object retention"
+  },
+  "precision": {
+    "mIoU_percent_decimals": 3,
+    "effect_pp_decimals": 3,
+    "note": "Scores and provided differences were rounded independently. Preserve provided effects; computed deltas use printed values only."
+  },
+  "results": [
+    {
+      "dataset": "m3ed",
+      "condition": "E1_b12_skip_seq16",
+      "label": "E1 Encoder＋LSTM（h蒸留）・12層後スキップ（T16、R2＋S2、clip境界detach）",
+      "sequence_recipe": {
+        "sequence_length": 16,
+        "branch_batch_size": 2,
+        "detach_state_every": null,
+        "frames_per_update": 64
+      },
+      "z_mIoU_percent": {
+        "all": 38.248,
+        "p00_20": 28.027,
+        "p20_40": 47.648,
+        "p40_60": 50.272,
+        "p60_80": 49.378,
+        "p80_100": 47.876
+      },
+      "h_continuous_mIoU_percent": {
+        "all": 38.563,
+        "p00_20": 27.879,
+        "p20_40": 48.572,
+        "p40_60": 50.96,
+        "p60_80": 49.938,
+        "p80_100": 48.27
+      },
+      "h_reset_each_window_mIoU_percent": {
+        "all": 38.009,
+        "p00_20": 27.001,
+        "p20_40": 48.136,
+        "p40_60": 50.876,
+        "p60_80": 50.065,
+        "p80_100": 48.449
+      },
+      "continuous_minus_reset_pp": {
+        "all": 0.554,
+        "p00_20": 0.878,
+        "p20_40": 0.436,
+        "p40_60": 0.085,
+        "p60_80": -0.127,
+        "p80_100": -0.179
+      },
+      "h_minus_z_pp": {
+        "all": 0.315,
+        "p00_20": -0.148,
+        "p20_40": 0.924,
+        "p40_60": 0.689,
+        "p60_80": 0.56,
+        "p80_100": 0.394
+      }
+    },
+    {
+      "dataset": "m3ed",
+      "condition": "E1_b12_skip_seq32_d16",
+      "label": "E1 Encoder＋LSTM（h蒸留）・12層後スキップ（T32、R1＋S1、16窓ごとdetach）",
+      "sequence_recipe": {
+        "sequence_length": 32,
+        "branch_batch_size": 1,
+        "detach_state_every": 16,
+        "frames_per_update": 64
+      },
+      "z_mIoU_percent": {
+        "all": 38.283,
+        "p00_20": 28.056,
+        "p20_40": 47.654,
+        "p40_60": 50.24,
+        "p60_80": 49.356,
+        "p80_100": 47.882
+      },
+      "h_continuous_mIoU_percent": {
+        "all": 38.595,
+        "p00_20": 27.938,
+        "p20_40": 48.589,
+        "p40_60": 50.923,
+        "p60_80": 49.913,
+        "p80_100": 48.255
+      },
+      "h_reset_each_window_mIoU_percent": {
+        "all": 37.991,
+        "p00_20": 27.017,
+        "p20_40": 48.057,
+        "p40_60": 50.695,
+        "p60_80": 49.883,
+        "p80_100": 48.304
+      },
+      "continuous_minus_reset_pp": {
+        "all": 0.604,
+        "p00_20": 0.922,
+        "p20_40": 0.532,
+        "p40_60": 0.228,
+        "p60_80": 0.03,
+        "p80_100": -0.049
+      },
+      "h_minus_z_pp": {
+        "all": 0.312,
+        "p00_20": -0.118,
+        "p20_40": 0.935,
+        "p40_60": 0.683,
+        "p60_80": 0.557,
+        "p80_100": 0.372
+      }
+    },
+    {
+      "dataset": "m3ed",
+      "condition": "E1_b12_skip_seq32",
+      "label": "E1 Encoder＋LSTM（h蒸留）・12層後スキップ（T32、R1＋S1、clip境界detach）",
+      "sequence_recipe": {
+        "sequence_length": 32,
+        "branch_batch_size": 1,
+        "detach_state_every": null,
+        "frames_per_update": 64
+      },
+      "z_mIoU_percent": {
+        "all": 38.329,
+        "p00_20": 28.096,
+        "p20_40": 47.661,
+        "p40_60": 50.251,
+        "p60_80": 49.362,
+        "p80_100": 47.881
+      },
+      "h_continuous_mIoU_percent": {
+        "all": 38.641,
+        "p00_20": 27.999,
+        "p20_40": 48.575,
+        "p40_60": 50.925,
+        "p60_80": 49.906,
+        "p80_100": 48.244
+      },
+      "h_reset_each_window_mIoU_percent": {
+        "all": 38.027,
+        "p00_20": 27.058,
+        "p20_40": 48.056,
+        "p40_60": 50.701,
+        "p60_80": 49.882,
+        "p80_100": 48.302
+      },
+      "continuous_minus_reset_pp": {
+        "all": 0.613,
+        "p00_20": 0.941,
+        "p20_40": 0.518,
+        "p40_60": 0.224,
+        "p60_80": 0.024,
+        "p80_100": -0.058
+      },
+      "h_minus_z_pp": {
+        "all": 0.311,
+        "p00_20": -0.096,
+        "p20_40": 0.914,
+        "p40_60": 0.673,
+        "p60_80": 0.544,
+        "p80_100": 0.363
+      }
+    }
+  ],
+  "reported_full32_minus_detach16_h_pp": {
+    "all": 0.046,
+    "p00_20": 0.061,
+    "p20_40": -0.014,
+    "p40_60": 0.002,
+    "p60_80": -0.007,
+    "p80_100": -0.01
+  },
+  "computed_from_printed_values": {
+    "full32_minus_detach16": {
+      "z_mIoU_percent": {
+        "all": 0.046,
+        "p00_20": 0.04,
+        "p20_40": 0.007,
+        "p40_60": 0.011,
+        "p60_80": 0.006,
+        "p80_100": -0.001
+      },
+      "h_continuous_mIoU_percent": {
+        "all": 0.046,
+        "p00_20": 0.061,
+        "p20_40": -0.014,
+        "p40_60": 0.002,
+        "p60_80": -0.007,
+        "p80_100": -0.011
+      },
+      "h_reset_each_window_mIoU_percent": {
+        "all": 0.036,
+        "p00_20": 0.041,
+        "p20_40": -0.001,
+        "p40_60": 0.006,
+        "p60_80": -0.001,
+        "p80_100": -0.002
+      },
+      "continuous_minus_reset_pp": {
+        "all": 0.009,
+        "p00_20": 0.019,
+        "p20_40": -0.014,
+        "p40_60": -0.004,
+        "p60_80": -0.006,
+        "p80_100": -0.009
+      },
+      "h_minus_z_pp": {
+        "all": -0.001,
+        "p00_20": 0.022,
+        "p20_40": -0.021,
+        "p40_60": -0.01,
+        "p60_80": -0.013,
+        "p80_100": -0.009
+      }
+    },
+    "full32_minus_seq16": {
+      "z_mIoU_percent": {
+        "all": 0.081,
+        "p00_20": 0.069,
+        "p20_40": 0.013,
+        "p40_60": -0.021,
+        "p60_80": -0.016,
+        "p80_100": 0.005
+      },
+      "h_continuous_mIoU_percent": {
+        "all": 0.078,
+        "p00_20": 0.12,
+        "p20_40": 0.003,
+        "p40_60": -0.035,
+        "p60_80": -0.032,
+        "p80_100": -0.026
+      },
+      "h_reset_each_window_mIoU_percent": {
+        "all": 0.018,
+        "p00_20": 0.057,
+        "p20_40": -0.08,
+        "p40_60": -0.175,
+        "p60_80": -0.183,
+        "p80_100": -0.147
+      },
+      "continuous_minus_reset_pp": {
+        "all": 0.059,
+        "p00_20": 0.063,
+        "p20_40": 0.082,
+        "p40_60": 0.139,
+        "p60_80": 0.151,
+        "p80_100": 0.121
+      },
+      "h_minus_z_pp": {
+        "all": -0.004,
+        "p00_20": 0.052,
+        "p20_40": -0.01,
+        "p40_60": -0.016,
+        "p60_80": -0.016,
+        "p80_100": -0.031
+      }
+    }
+  },
+  "completion_evidence": "docs/evaluation_records/20261209_sequence_length_completion_received.json",
+  "raw_artifacts_independently_rechecked": false,
+  "natural_low_activity_onset_evaluated": false,
+  "object_tracking_evaluated": false
+}

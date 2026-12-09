@@ -1,6 +1,6 @@
 # 同じh用headによるz／再帰枝αuの寄与診断
 
-2026-12-09実装。対象は `E1_b12_skip_seq16`（T16）／`E1_b12_skip_seq32`（T32）、共通E1 Encoder＋LSTM（h蒸留）・Patchwise LSTM・12層後1個スキップ、seed0。**新規学習0、既存checkpointとh用linear headで追加推論する。** Macでは公開対象だけを重ねた環境で依存なしテスト99件と合成UIの実ブラウザ操作を確認した。16件のTorch数値・archive等のCPUテストと実GPUの診断値はサーバー実行待ち。
+2026-12-09実装、同日13:10:47 JSTにサーバー処理完了、その完成成果物を受領・照合済み。[解析・画像](sequence_branch_analysis_20261209.md)、[全受領値と監査](evaluation_records/20261209_sequence_branch_attribution_received.json)。対象は `E1_b12_skip_seq16`（T16）／`E1_b12_skip_seq32`（T32）、共通E1 Encoder＋LSTM（h蒸留）・Patchwise LSTM・12層後1個スキップ、seed0。**新規学習0、既存checkpointとh用linear headによる追加推論。** 元retention hとの全8予測系列の不一致0、低精度補正込みの数値再構成も一致。UCityでは失敗時間のzと再帰枝αuがともに道路支持となった。Macでは軽量検証・受領結果解析のみを行った。以下は再現手順。
 
 ## サーバーで実行
 

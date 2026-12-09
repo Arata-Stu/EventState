@@ -1,0 +1,250 @@
+{
+  "received_date": "2026-12-08",
+  "source": "user_pasted_server_memory_ablation_training_diagnostics",
+  "server_project": "/home/iASL/Arata_repo/EventState",
+  "seed": 0,
+  "stage1": {
+    "dataset": "m3ed",
+    "train_sequences": 3,
+    "source_global_step": 99999,
+    "additional_updates": 10000,
+    "smoke_updates": 99,
+    "source_checkpoint": "outputs/stage1_final_skip_full_20261128/m3ed_E1_b12_skip_w1/checkpoints/step_00099999.pt",
+    "full_root": "outputs/stage1_memory_ablation_full_20261207",
+    "smoke_root": "outputs/stage1_memory_ablation_smoke_20261207",
+    "normalization": "fixed common train3 GEP statistics",
+    "masks_student_only": true,
+    "teacher": "current RGB DINOv3 cached patch features",
+    "h_cosine_weight": 1.0,
+    "h_normalized_mse_weight": 1.0,
+    "cross_coefficient_when_enabled": 4.0,
+    "mask_probability": 0.5,
+    "mask_patch_fraction": 0.25,
+    "mask_suffix_windows": 4,
+    "clip_windows": 16,
+    "mask_recovery_windows": 1
+  },
+  "diagnostics": {
+    "full_mean": "recorded points within successful steps 9001-10000; normally 50 points, not all minibatches",
+    "full_mask_mean": "501 recorded training points, not an exact mean over every update",
+    "gradient_meaning": "per-step norm ratios with respect to projected h prediction features; median and nearest-rank p95 over 99 smoke records",
+    "missing": "NA for disabled-mask fields is stored as null, not measured zero",
+    "scope": "No projected component gradient diagnostics are available for full-training later updates"
+  },
+  "results": [
+    {
+      "dataset": "m3ed",
+      "condition": "E1_b12_skip_mem_base",
+      "label": "E1 Encoder＋LSTM（h蒸留）・Patchwise LSTM（12層後スキップ、通常対照）",
+      "full_last_1000_logged_mean": {
+        "global_step": 10000,
+        "log_points": 50,
+        "loss": 0.0608278,
+        "h_base_loss": 0.0608278,
+        "h_cross_loss": 0.0,
+        "h_weighted_cross_loss": 0.0,
+        "h_projected_cosine": 0.979724
+      },
+      "full_recording": {
+        "total_log_points": 501,
+        "log_every_successful_updates": 20,
+        "first_update_also_logged": true
+      },
+      "smoke_gradient_ratio": {
+        "log_points": 99,
+        "valid_points": 99,
+        "denominator": "h_projected_base_grad_norm_loss",
+        "raw_numerator": "h_projected_cross_grad_norm_loss",
+        "weighted_numerator": "h_projected_weighted_cross_grad_norm_loss",
+        "raw_median": 0.0,
+        "raw_p95": 0.0,
+        "weighted_median": 0.0,
+        "weighted_p95": 0.0
+      },
+      "full_mask_logged_mean": {
+        "enabled": false,
+        "log_points": 501,
+        "applied_clip_percent": null,
+        "actual_spatial_percent_all_clips": null,
+        "prefix_eligible_patch_percent": null,
+        "masked_spacetime_percent": null
+      },
+      "logs": {
+        "full": "outputs/stage1_memory_ablation_full_20261207/logs/dispatch-082f2a79c2f64d788a5547a569485f18/m3ed_E1_b12_skip_mem_base_w1.log",
+        "smoke": "/home/iASL/Arata_repo/EventState/outputs/stage1_memory_ablation_smoke_20261207/logs/dispatch-320d39fb92734de3ad7608ccdf14d277/m3ed_E1_b12_skip_mem_base_w1.log"
+      }
+    },
+    {
+      "dataset": "m3ed",
+      "condition": "E1_b12_skip_mem_mask",
+      "label": "E1 Encoder＋LSTM（h蒸留）・Patchwise LSTM（12層後スキップ、観測後maskのみ）",
+      "full_last_1000_logged_mean": {
+        "global_step": 10000,
+        "log_points": 50,
+        "loss": 0.0633649,
+        "h_base_loss": 0.0633649,
+        "h_cross_loss": 0.0,
+        "h_weighted_cross_loss": 0.0,
+        "h_projected_cosine": 0.978879
+      },
+      "full_recording": {
+        "total_log_points": 501,
+        "log_every_successful_updates": 20,
+        "first_update_also_logged": true
+      },
+      "smoke_gradient_ratio": {
+        "log_points": 99,
+        "valid_points": 99,
+        "denominator": "h_projected_base_grad_norm_loss",
+        "raw_numerator": "h_projected_cross_grad_norm_loss",
+        "weighted_numerator": "h_projected_weighted_cross_grad_norm_loss",
+        "raw_median": 0.0,
+        "raw_p95": 0.0,
+        "weighted_median": 0.0,
+        "weighted_p95": 0.0
+      },
+      "full_mask_logged_mean": {
+        "enabled": true,
+        "log_points": 501,
+        "applied_clip_percent": 50.2994,
+        "actual_spatial_percent_all_clips": 12.509,
+        "prefix_eligible_patch_percent": 88.2945,
+        "masked_spacetime_percent": 3.12724
+      },
+      "logs": {
+        "full": "outputs/stage1_memory_ablation_full_20261207/logs/dispatch-082f2a79c2f64d788a5547a569485f18/m3ed_E1_b12_skip_mem_mask_w1.log",
+        "smoke": "/home/iASL/Arata_repo/EventState/outputs/stage1_memory_ablation_smoke_20261207/logs/dispatch-320d39fb92734de3ad7608ccdf14d277/m3ed_E1_b12_skip_mem_mask_w1.log"
+      }
+    },
+    {
+      "dataset": "m3ed",
+      "condition": "E1_b12_skip_mem_cross",
+      "label": "E1 Encoder＋LSTM（h蒸留）・Patchwise LSTM（12層後スキップ、Crossのみ）",
+      "full_last_1000_logged_mean": {
+        "global_step": 10000,
+        "log_points": 50,
+        "loss": 0.0619427,
+        "h_base_loss": 0.0609235,
+        "h_cross_loss": 0.000254824,
+        "h_weighted_cross_loss": 0.00101929,
+        "h_projected_cosine": 0.979693
+      },
+      "full_recording": {
+        "total_log_points": 501,
+        "log_every_successful_updates": 20,
+        "first_update_also_logged": true
+      },
+      "smoke_gradient_ratio": {
+        "log_points": 99,
+        "valid_points": 99,
+        "denominator": "h_projected_base_grad_norm_loss",
+        "raw_numerator": "h_projected_cross_grad_norm_loss",
+        "weighted_numerator": "h_projected_weighted_cross_grad_norm_loss",
+        "raw_median": 0.018332,
+        "raw_p95": 0.0205009,
+        "weighted_median": 0.0733297,
+        "weighted_p95": 0.0820046
+      },
+      "full_mask_logged_mean": {
+        "enabled": false,
+        "log_points": 501,
+        "applied_clip_percent": null,
+        "actual_spatial_percent_all_clips": null,
+        "prefix_eligible_patch_percent": null,
+        "masked_spacetime_percent": null
+      },
+      "logs": {
+        "full": "outputs/stage1_memory_ablation_full_20261207/logs/dispatch-082f2a79c2f64d788a5547a569485f18/m3ed_E1_b12_skip_mem_cross_w1.log",
+        "smoke": "/home/iASL/Arata_repo/EventState/outputs/stage1_memory_ablation_smoke_20261207/logs/dispatch-320d39fb92734de3ad7608ccdf14d277/m3ed_E1_b12_skip_mem_cross_w1.log"
+      }
+    },
+    {
+      "dataset": "m3ed",
+      "condition": "E1_b12_skip_mem_mask_cross",
+      "label": "E1 Encoder＋LSTM（h蒸留）・Patchwise LSTM（12層後スキップ、観測後mask＋Cross）",
+      "full_last_1000_logged_mean": {
+        "global_step": 10000,
+        "log_points": 50,
+        "loss": 0.064546,
+        "h_base_loss": 0.0634584,
+        "h_cross_loss": 0.000271917,
+        "h_weighted_cross_loss": 0.00108767,
+        "h_projected_cosine": 0.978846
+      },
+      "full_recording": {
+        "total_log_points": 501,
+        "log_every_successful_updates": 20,
+        "first_update_also_logged": true
+      },
+      "smoke_gradient_ratio": {
+        "log_points": 99,
+        "valid_points": 99,
+        "denominator": "h_projected_base_grad_norm_loss",
+        "raw_numerator": "h_projected_cross_grad_norm_loss",
+        "weighted_numerator": "h_projected_weighted_cross_grad_norm_loss",
+        "raw_median": 0.0190155,
+        "raw_p95": 0.0225365,
+        "weighted_median": 0.0760607,
+        "weighted_p95": 0.090146
+      },
+      "full_mask_logged_mean": {
+        "enabled": true,
+        "log_points": 501,
+        "applied_clip_percent": 50.2994,
+        "actual_spatial_percent_all_clips": 12.509,
+        "prefix_eligible_patch_percent": 88.2945,
+        "masked_spacetime_percent": 3.12724
+      },
+      "logs": {
+        "full": "outputs/stage1_memory_ablation_full_20261207/logs/dispatch-082f2a79c2f64d788a5547a569485f18/m3ed_E1_b12_skip_mem_mask_cross_w1.log",
+        "smoke": "/home/iASL/Arata_repo/EventState/outputs/stage1_memory_ablation_smoke_20261207/logs/dispatch-320d39fb92734de3ad7608ccdf14d277/m3ed_E1_b12_skip_mem_mask_cross_w1.log"
+      }
+    }
+  ],
+  "derived_from_printed": {
+    "base": {
+      "base_loss_minus_control": 0.0,
+      "base_loss_relative_change_percent": 0.0,
+      "weighted_cross_percent_of_base_loss": 0.0,
+      "weighted_smoke_gradient_median_percent": 0.0,
+      "weighted_smoke_gradient_p95_percent": 0.0,
+      "approximate_cosine_from_base": 0.9797240666666667
+    },
+    "mask": {
+      "base_loss_minus_control": 0.0025371,
+      "base_loss_relative_change_percent": 4.170954727936893,
+      "weighted_cross_percent_of_base_loss": 0.0,
+      "weighted_smoke_gradient_median_percent": 0.0,
+      "weighted_smoke_gradient_p95_percent": 0.0,
+      "approximate_cosine_from_base": 0.9788783666666667
+    },
+    "cross": {
+      "base_loss_minus_control": 9.57e-05,
+      "base_loss_relative_change_percent": 0.1573293790010366,
+      "weighted_cross_percent_of_base_loss": 1.6730654016922861,
+      "weighted_smoke_gradient_median_percent": 7.3329699999999995,
+      "weighted_smoke_gradient_p95_percent": 8.20046,
+      "approximate_cosine_from_base": 0.9796921666666667
+    },
+    "mask_cross": {
+      "base_loss_minus_control": 0.0026306,
+      "base_loss_relative_change_percent": 4.324667339604593,
+      "weighted_cross_percent_of_base_loss": 1.7139890069714965,
+      "weighted_smoke_gradient_median_percent": 7.60607,
+      "weighted_smoke_gradient_p95_percent": 9.0146,
+      "approximate_cosine_from_base": 0.9788472
+    }
+  },
+  "derived_mask": {
+    "approx_spatial_percent_within_applied_clips": 24.869083925454383,
+    "expected_spacetime_percent_from_actual_spatial": 3.12725
+  },
+  "source_note": "First condition header was absent in the pasted block; both logfile names explicitly identify mem_base.",
+  "provenance_limit": "User-pasted aggregate values. Raw logs/checkpoints and recorded log hashes were not independently retrieved.",
+  "interpretation_limits": [
+    "Full mask and no-mask losses use different input corruption, so they do not isolate clean-input representation quality.",
+    "Gradient norm ratios are smoke-only and are not parameter gradient ratios, gradient directions, or later-training measurements.",
+    "With cosine1 + squared-L2-normalized-MSE1, base loss is approximately 3*(1-cosine); these two reported statistics are not independent evidence.",
+    "High global projected-teacher cosine does not establish downstream linear readability, object-specific recognition, or long-term retention."
+  ]
+}

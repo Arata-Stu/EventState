@@ -1,0 +1,330 @@
+{
+  "received_date": "2026-12-07",
+  "source": "user_pasted_server_encoder_only_semantic_summary",
+  "server_project": "/home/iASL/Arata_repo/EventState",
+  "output_root": "outputs/stage2_encoder_only_semantic_20261206",
+  "summary_path": "outputs/stage2_encoder_only_semantic_20261206/summary.json",
+  "seed": 0,
+  "stage1": {
+    "updates": 99999,
+    "train_sequences": {
+      "dsec": 35,
+      "m3ed": 3
+    },
+    "new_stage1_training": false,
+    "checkpoint_roots": {
+      "E1": "outputs/stage1_joined_baseline_full_20261107",
+      "E2": "outputs/stage1_joined_baseline_full_20261107",
+      "E1_convlstm": "outputs/stage1_temporal_full_20261115",
+      "E1_b12_skip": "outputs/stage1_final_skip_full_20261128"
+    }
+  },
+  "evaluation": {
+    "readout": "encoder_only_z",
+    "feature": "z",
+    "encoder_frozen": true,
+    "temporal_forward": false,
+    "head": "new linear CE Semantic head per dataset and condition",
+    "dsec": "6 train / 2 dev selection then 8 train refit; official test3",
+    "m3ed": "3 train / 2 public val; InternImage 11-class pseudo-labels; 50 epoch val-best",
+    "groups": [
+      "all",
+      "p00_20",
+      "p20_40",
+      "p40_60",
+      "p60_80",
+      "p80_100"
+    ],
+    "group_definition": "whole-image event rate with fixed Stage1-train boundaries; Q1 is not an explicit stop/object-retention label"
+  },
+  "precision": {
+    "mIoU_percent_decimals": 3,
+    "difference_pp_decimals": 3,
+    "note": "Scores and differences were independently rounded; preserve reported differences rather than recomputing from displayed scores."
+  },
+  "baseline": {
+    "dsec": {
+      "condition": "E0",
+      "label": "E0 Encoder（z蒸留）",
+      "feature": "z",
+      "mIoU_percent": {
+        "all": 59.725,
+        "p00_20": 55.25,
+        "p20_40": 61.08,
+        "p40_60": 62.614,
+        "p60_80": 56.742,
+        "p80_100": 51.439
+      }
+    },
+    "m3ed": {
+      "condition": "E0",
+      "label": "E0 Encoder（z蒸留）",
+      "feature": "z",
+      "mIoU_percent": {
+        "all": 36.72,
+        "p00_20": 25.401,
+        "p20_40": 46.965,
+        "p40_60": 50.492,
+        "p60_80": 49.463,
+        "p80_100": 47.505
+      }
+    }
+  },
+  "results": [
+    {
+      "dataset": "dsec",
+      "condition": "E1",
+      "label": "E1 Encoder＋LSTM（h蒸留）・Patchwise LSTM",
+      "split": "official test3",
+      "verified_path": "outputs/stage2_encoder_only_semantic_20261206/dsec_E1/verified.json",
+      "z_mIoU_percent": {
+        "all": 59.309,
+        "p00_20": 54.618,
+        "p20_40": 60.501,
+        "p40_60": 62.243,
+        "p60_80": 56.867,
+        "p80_100": 51.946
+      },
+      "delta_from_E0_z_pp": {
+        "all": -0.417,
+        "p00_20": -0.632,
+        "p20_40": -0.58,
+        "p40_60": -0.37,
+        "p60_80": 0.125,
+        "p80_100": 0.507
+      },
+      "delta_from_own_h_pp": {
+        "all": -1.174,
+        "p00_20": -1.635,
+        "p20_40": -1.317,
+        "p40_60": -1.077,
+        "p60_80": -0.459,
+        "p80_100": 0.478
+      }
+    },
+    {
+      "dataset": "dsec",
+      "condition": "E1_convlstm",
+      "label": "E1 Encoder＋LSTM（h蒸留）・ConvLSTM",
+      "split": "official test3",
+      "verified_path": "outputs/stage2_encoder_only_semantic_20261206/dsec_E1_convlstm/verified.json",
+      "z_mIoU_percent": {
+        "all": 59.416,
+        "p00_20": 54.841,
+        "p20_40": 60.668,
+        "p40_60": 62.18,
+        "p60_80": 56.997,
+        "p80_100": 51.921
+      },
+      "delta_from_E0_z_pp": {
+        "all": -0.309,
+        "p00_20": -0.409,
+        "p20_40": -0.412,
+        "p40_60": -0.433,
+        "p60_80": 0.255,
+        "p80_100": 0.482
+      },
+      "delta_from_own_h_pp": {
+        "all": -1.178,
+        "p00_20": -1.803,
+        "p20_40": -1.02,
+        "p40_60": -1.269,
+        "p60_80": -0.532,
+        "p80_100": 0.701
+      }
+    },
+    {
+      "dataset": "dsec",
+      "condition": "E2",
+      "label": "E2 Encoder＋LSTM（z+h蒸留）・Patchwise LSTM",
+      "split": "official test3",
+      "verified_path": "outputs/stage2_encoder_only_semantic_20261206/dsec_E2/verified.json",
+      "z_mIoU_percent": {
+        "all": 59.798,
+        "p00_20": 55.296,
+        "p20_40": 61.04,
+        "p40_60": 62.784,
+        "p60_80": 56.866,
+        "p80_100": 52.131
+      },
+      "delta_from_E0_z_pp": {
+        "all": 0.073,
+        "p00_20": 0.046,
+        "p20_40": -0.04,
+        "p40_60": 0.171,
+        "p60_80": 0.124,
+        "p80_100": 0.692
+      },
+      "delta_from_own_h_pp": {
+        "all": -0.321,
+        "p00_20": -0.633,
+        "p20_40": -0.444,
+        "p40_60": -0.085,
+        "p60_80": 0.065,
+        "p80_100": 1.098
+      }
+    },
+    {
+      "dataset": "dsec",
+      "condition": "E1_b12_skip",
+      "label": "E1 Encoder＋LSTM（h蒸留）・12層後1個スキップ",
+      "split": "official test3",
+      "verified_path": "outputs/stage2_encoder_only_semantic_20261206/dsec_E1_b12_skip/verified.json",
+      "z_mIoU_percent": {
+        "all": 59.748,
+        "p00_20": 55.169,
+        "p20_40": 61.085,
+        "p40_60": 62.776,
+        "p60_80": 56.997,
+        "p80_100": 51.589
+      },
+      "delta_from_E0_z_pp": {
+        "all": 0.023,
+        "p00_20": -0.081,
+        "p20_40": 0.005,
+        "p40_60": 0.163,
+        "p60_80": 0.255,
+        "p80_100": 0.15
+      },
+      "delta_from_own_h_pp": {
+        "all": -0.853,
+        "p00_20": -1.447,
+        "p20_40": -0.689,
+        "p40_60": -0.484,
+        "p60_80": -0.743,
+        "p80_100": -0.14
+      }
+    },
+    {
+      "dataset": "m3ed",
+      "condition": "E1",
+      "label": "E1 Encoder＋LSTM（h蒸留）・Patchwise LSTM",
+      "split": "public val2",
+      "verified_path": "outputs/stage2_encoder_only_semantic_20261206/m3ed_E1/verified.json",
+      "z_mIoU_percent": {
+        "all": 38.315,
+        "p00_20": 28.404,
+        "p20_40": 47.807,
+        "p40_60": 50.569,
+        "p60_80": 49.571,
+        "p80_100": 47.715
+      },
+      "delta_from_E0_z_pp": {
+        "all": 1.595,
+        "p00_20": 3.003,
+        "p20_40": 0.842,
+        "p40_60": 0.078,
+        "p60_80": 0.108,
+        "p80_100": 0.21
+      },
+      "delta_from_own_h_pp": {
+        "all": -0.386,
+        "p00_20": -0.706,
+        "p20_40": -1.35,
+        "p40_60": -0.854,
+        "p60_80": -0.132,
+        "p80_100": 0.321
+      }
+    },
+    {
+      "dataset": "m3ed",
+      "condition": "E1_convlstm",
+      "label": "E1 Encoder＋LSTM（h蒸留）・ConvLSTM",
+      "split": "public val2",
+      "verified_path": "outputs/stage2_encoder_only_semantic_20261206/m3ed_E1_convlstm/verified.json",
+      "z_mIoU_percent": {
+        "all": 38.818,
+        "p00_20": 28.359,
+        "p20_40": 48.038,
+        "p40_60": 50.575,
+        "p60_80": 49.439,
+        "p80_100": 47.76
+      },
+      "delta_from_E0_z_pp": {
+        "all": 2.098,
+        "p00_20": 2.958,
+        "p20_40": 1.073,
+        "p40_60": 0.083,
+        "p60_80": -0.025,
+        "p80_100": 0.255
+      },
+      "delta_from_own_h_pp": {
+        "all": 0.217,
+        "p00_20": 0.382,
+        "p20_40": -0.919,
+        "p40_60": -0.443,
+        "p60_80": -0.161,
+        "p80_100": 0.051
+      }
+    },
+    {
+      "dataset": "m3ed",
+      "condition": "E2",
+      "label": "E2 Encoder＋LSTM（z+h蒸留）・Patchwise LSTM",
+      "split": "public val2",
+      "verified_path": "outputs/stage2_encoder_only_semantic_20261206/m3ed_E2/verified.json",
+      "z_mIoU_percent": {
+        "all": 37.844,
+        "p00_20": 27.472,
+        "p20_40": 47.551,
+        "p40_60": 50.458,
+        "p60_80": 49.456,
+        "p80_100": 47.476
+      },
+      "delta_from_E0_z_pp": {
+        "all": 1.124,
+        "p00_20": 2.07,
+        "p20_40": 0.586,
+        "p40_60": -0.034,
+        "p60_80": -0.007,
+        "p80_100": -0.029
+      },
+      "delta_from_own_h_pp": {
+        "all": 0.556,
+        "p00_20": 0.114,
+        "p20_40": -0.055,
+        "p40_60": 0.301,
+        "p60_80": 0.754,
+        "p80_100": 0.936
+      }
+    },
+    {
+      "dataset": "m3ed",
+      "condition": "E1_b12_skip",
+      "label": "E1 Encoder＋LSTM（h蒸留）・12層後1個スキップ",
+      "split": "public val2",
+      "verified_path": "outputs/stage2_encoder_only_semantic_20261206/m3ed_E1_b12_skip/verified.json",
+      "z_mIoU_percent": {
+        "all": 38.295,
+        "p00_20": 27.995,
+        "p20_40": 47.752,
+        "p40_60": 50.331,
+        "p60_80": 49.481,
+        "p80_100": 48.04
+      },
+      "delta_from_E0_z_pp": {
+        "all": 1.575,
+        "p00_20": 2.593,
+        "p20_40": 0.787,
+        "p40_60": -0.161,
+        "p60_80": 0.018,
+        "p80_100": 0.534
+      },
+      "delta_from_own_h_pp": {
+        "all": -0.227,
+        "p00_20": 0.15,
+        "p20_40": -0.746,
+        "p40_60": -0.558,
+        "p60_80": -0.391,
+        "p80_100": -0.226
+      }
+    }
+  ],
+  "provenance_limit": "All scores are user-pasted server output; raw summary, checkpoint/head and support hashes were not independently retrieved in this turn. Per-control backbone verification flags were not included in the received table.",
+  "interpretation_limits": [
+    "Single seed; no confidence intervals or significance established.",
+    "z and h use separately trained heads. Their difference is a readout comparison, not the isolated causal effect of history.",
+    "E0 versus E1 variants changes training graph and distillation target. Encoder-only gains do not establish a unique mechanism such as removal of unpredictable teacher targets.",
+    "Inference on z has no preceding-window state; its Q1 gain is not direct proof of same-object or long-term retention."
+  ]
+}

@@ -13,7 +13,7 @@ from event_state.training.factory import validate_config
 from tools.run_stage1_common import plan
 
 
-@pytest.mark.parametrize('suite', [None, 'placement_suite', 'b3_skip', 'skip_placement_suite'])
+@pytest.mark.parametrize('suite', [None, 'placement_suite', 'b3_skip', 'skip_placement_suite', 'relation_loss_suite'])
 def test_all_launch_commands_compose_and_validate(tmp_path, suite):
     for d in ('DSEC','DSEC_cache/events/gep_rgb','DSEC_cache/dinov3_vits16',
               'm3ed_cache/half_dagr','m3ed_cache/dinov3_vits16_640x352'):
@@ -40,5 +40,11 @@ def test_all_launch_commands_compose_and_validate(tmp_path, suite):
             assert cfg.model.temporal.get('residual_skip', False) == job.get('residual_skip', False)
             assert cfg.loss.h_distill.enabled
             assert cfg.loss.z_objective.type == 'none'
+            if suite == 'relation_loss_suite':
+                assert cfg.loss.kind == 'cosine_relation'
+                assert cfg.loss.intra_weight == job['loss_recipe']['intra_weight']
+                assert cfg.loss.cross_weight == job['loss_recipe']['cross_weight']
+                assert cfg.loss.relation_gradient_diagnostics
+                assert not cfg.dataset.activity_mask
         else:
             assert cfg.model.temporal.type == ('identity' if '_E0_' in job['name'] else 'lstm')

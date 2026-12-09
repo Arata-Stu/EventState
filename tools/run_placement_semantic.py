@@ -20,7 +20,7 @@ from event_state.dense.protocol import sha256_file
 from tools.common_depth_parallel import parse_gpus, run_parallel
 from tools.evaluate_b3_skip_history import validate_skip_scales
 from tools.placement_conditions import (PLACEMENTS, PLACEMENT_BLOCKS, SKIP_CONDITION, SKIP_CONTROLS,
-                                        SKIP_PLACEMENT_SUITE, FINAL_SKIP_SUITE, placement_label)
+                                        SKIP_PLACEMENT_SUITE, FINAL_SKIP_SUITE, RELATION_LOSS_SUITE, relation_weights, placement_label)
 from tools.placement_gpu import idle_placement_gpus
 from tools.run_temporal_downstream import idle_gpus
 from tools.temporal_downstream_semantic import build_semantic_job, run_semantic_job
@@ -51,7 +51,7 @@ def baseline_results():
             for ds in DATASETS}
 
 
-def validate_config(config, dataset, condition):
+def validate_config(config, dataset, condition, *, intra_weight=10., cross_weight=4.):
     temporal = config["model"]["temporal"]
     loss = config["loss"]
     if (config["dataset"]["name"] != dataset or config["seed"] != 0
@@ -64,6 +64,13 @@ def validate_config(config, dataset, condition):
             or loss["h_distill"]["mse_weight"] != 1 or loss["z_objective"]["type"] != "none"
             or loss["z_objective"]["weight"] != 0):
         raise ValueError(f"Stage 1 checkpoint recipe/placement mismatch: {dataset}, {condition}")
+    if condition in RELATION_LOSS_SUITE:
+        expected_intra, expected_cross = relation_weights(condition, intra_weight, cross_weight)
+        if (loss.get("kind") != "cosine_relation"
+                or loss.get("intra_weight") != expected_intra or loss.get("cross_weight") != expected_cross
+                or loss.get("gram_row_chunk_size") != 128
+                or config["dataset"].get("activity_mask", False) is not False):
+            raise ValueError(f"Stage 1 relation loss or activity mask mismatch: {dataset}, {condition}")
     audit_common(config)
 
 
@@ -177,13 +184,19 @@ def run_condition(a, ds, condition, baseline, lock_fd, status_callback=None, *, 
         from event_state.evaluation.placement_features import placement_input_contract
         placement_input_contract(metadata.config, ds, condition, metadata.global_step, ROOT)
     else:
-        validate_config(metadata.config, ds, condition)
+        if condition in RELATION_LOSS_SUITE:
+            validate_config(metadata.config, ds, condition, intra_weight=a.intra_weight, cross_weight=a.cross_weight)
+        else:
+            validate_config(metadata.config, ds, condition)
     checkpoint_sha = sha256_file(checkpoint)
     control = replacement_control(a.placement_semantic_root, ds, baseline) if condition == SKIP_CONDITION else None
     directory = a.output / key
     receipt = directory / "verified.json"
     if receipt.is_file():
         saved = read(receipt)
+        if condition in RELATION_LOSS_SUITE and saved.get("loss_recipe") != relation_recipe(
+                condition, a.intra_weight, a.cross_weight):
+            raise ValueError(f"Retained head used different relation loss coefficients: {receipt}")
         if saved["backbone_sha256"] != checkpoint_sha:
             raise ValueError(f"Existing run used another Stage 1 checkpoint: {receipt}; use a new --output")
         measured = verified_metrics(ds, condition, directory / saved["attempt"], baseline,
@@ -200,7 +213,7 @@ def run_condition(a, ds, condition, baseline, lock_fd, status_callback=None, *, 
     cache = a.scratch / key / attempt
     if cache.exists() or output.exists():
         raise FileExistsError(f"Attempt already exists: {output}, {cache}")
-    if a.execute and getattr(a, "skip_placement_suite", False):
+    if a.execute and is_extended_suite(a):
         print(f"[{key}] temporary feature cache {cache} (removed after successful evaluation)", flush=True)
     if ds == "dsec":
         settings = copy(a)
@@ -229,6 +242,8 @@ def run_condition(a, ds, condition, baseline, lock_fd, status_callback=None, *, 
                       backbone=str(checkpoint), backbone_sha256=checkpoint_sha, cache=str(cache))
         if control:
             result.update(skip_comparison(result["mIoU"], control))
+        if condition in RELATION_LOSS_SUITE:
+            result["loss_recipe"] = relation_recipe(condition, a.intra_weight, a.cross_weight)
         save(receipt, result)
         print(f"[{key}] {label} | {result['role']} mIoU={100*result['mIoU']['all']:.3f}%", flush=True)
         return result
@@ -269,10 +284,20 @@ def skip_history(a, dataset, result, *, execute=False):
     return evaluation
 
 
+def is_extended_suite(a):
+    return getattr(a, "skip_placement_suite", False) or getattr(a, "relation_loss_suite", False)
+
+
+def relation_recipe(condition, intra_weight, cross_weight):
+    intra, cross = relation_weights(condition, intra_weight, cross_weight)
+    return dict(kind="cosine_relation", cosine_weight=1., mse_weight=1., intra_weight=intra,
+                cross_weight=cross, gram_row_chunk_size=128, activity_mask=False)
+
+
 def archive_controls(a, jobs, baselines):
     """Verify the previously trained b6 and b9 replacement heads before starting workers."""
     controls = {}
-    if getattr(a, "skip_placement_suite", False):
+    if is_extended_suite(a):
         for ds, cond in jobs:
             replacement = SKIP_CONTROLS.get(cond)
             if replacement == "E1":
@@ -286,18 +311,21 @@ def archive_controls(a, jobs, baselines):
 
 
 def write_summary(a, baselines, controls=None, *, workers_finished=True):
-    extended = getattr(a, "skip_placement_suite", False)
+    extended = is_extended_suite(a)
     skip = SKIP_CONDITION in getattr(a, "conditions", ())
     suite_conditions = tuple(PLACEMENTS)
     if skip:
         suite_conditions = (SKIP_CONDITION,)
-    if extended:
+    if getattr(a, "relation_loss_suite", False):
+        suite_conditions = RELATION_LOSS_SUITE
+    elif extended:
         suite_conditions = FINAL_SKIP_SUITE if getattr(a, "final_skip_suite", False) else SKIP_PLACEMENT_SUITE
     # A head and its reset measurement can finish before its matched replacement.
     # Keep their receipts immutable; attach the verified comparison only in the summary.
     if controls is None:
         controls = archive_controls(a, [(ds, c) for ds in DATASETS for c in suite_conditions], baselines)
     complete = {}
+    relation = getattr(a, "relation_loss_suite", False)
     for ds in DATASETS:
         for condition in suite_conditions:
             key = f"{ds}_{condition}"
@@ -306,9 +334,13 @@ def write_summary(a, baselines, controls=None, *, workers_finished=True):
                 result = read(receipt)
                 if extended and (result["condition"], result["dataset"]) != (condition, ds):
                     raise ValueError(f"Different dataset or placement in Semantic receipt: {receipt}")
+                if relation and result.get("loss_recipe") != relation_recipe(condition, a.intra_weight, a.cross_weight):
+                    raise ValueError(f"Relation coefficients differ in saved Semantic receipt: {receipt}")
                 if condition in SKIP_CONTROLS:
                     history = skip_history(a, ds, result)
                     if history is None:
+                        if relation:
+                            complete[key] = result
                         continue
                     result["history"] = history
                     if extended:
@@ -324,15 +356,42 @@ def write_summary(a, baselines, controls=None, *, workers_finished=True):
     refs = {ds: dict(label="E1 Encoder＋LSTM（h蒸留）・Patchwise LSTM（12層後）",
                      mIoU={name: g["metrics"]["mIoU"] for name, g in baseline["groups"].items()})
             for ds, baseline in baselines.items()}
-    save(a.output / "summary.json", dict(baseline_source=str(REFERENCE), baseline=refs,
+    payload = dict(baseline_source=str(REFERENCE), baseline=refs,
         mIoU_unit="fraction [0,1]", delta_unit="percentage points",
         splits={"dsec": "6 train/2 dev to select epochs, refit 8 train, score 3 official test",
                 "m3ed": "3 train, 2 public validation (InternImage pseudo-labels; validation-best head)"},
-        semantic=complete))
-    if workers_finished and len(complete) == len(DATASETS) * len(suite_conditions):
+        semantic=complete)
+    if relation:
+        payload.update(loss_recipes={c: relation_recipe(c, a.intra_weight, a.cross_weight) for c in suite_conditions},
+                       relation_comparisons=relation_comparisons(complete))
+    save(a.output / "summary.json", payload)
+    histories_done = not relation or all("history" in row for row in complete.values())
+    if workers_finished and histories_done and len(complete) == len(DATASETS) * len(suite_conditions):
         (a.output / "_SUCCESS").touch()
     elif extended or skip:
         (a.output / "_SUCCESS").unlink(missing_ok=True)
+
+
+def relation_comparisons(results):
+    """Compare four trained loss arms with their freshly trained same-dataset baseline."""
+    comparisons = {}
+    base_condition = RELATION_LOSS_SUITE[0]
+    for ds in DATASETS:
+        base = results.get(f"{ds}_{base_condition}")
+        if base is None or "history" not in base:
+            continue
+        for condition in RELATION_LOSS_SUITE:
+            key = f"{ds}_{condition}"
+            row = results.get(key)
+            if row is None or "history" not in row:
+                continue
+            comparisons[key] = dict(dataset=ds, condition=condition, baseline_condition=base_condition,
+                delta_from_relation_baseline_pp={g: 100 * (v - base["mIoU"][g]) for g, v in row["mIoU"].items()},
+                reset_delta_from_relation_baseline_pp={g: 100 * (v - base["history"]["reset_each_window_mIoU"][g])
+                    for g, v in row["history"]["reset_each_window_mIoU"].items()},
+                history_gain_delta_from_relation_baseline_pp={g: v - base["history"]["continuous_minus_reset_pp"][g]
+                    for g, v in row["history"]["continuous_minus_reset_pp"].items()})
+    return comparisons
 
 
 def cache_bytes(a, dataset, condition, *, feature="h", checkpoint=None, label=None):
@@ -362,7 +421,9 @@ def worker_command(a, job, status_path, result_path, lock_fd):
            "--parent-lock-fd", str(lock_fd)]
     for name in (*INPUT_PATHS, "output", "scratch"):
         cmd.extend(("--" + name.replace("_", "-"), str(getattr(a, name))))
-    if getattr(a, "skip_placement_suite", False):
+    if getattr(a, "relation_loss_suite", False):
+        cmd.extend(("--relation-loss-suite", "--intra-weight", str(a.intra_weight), "--cross-weight", str(a.cross_weight)))
+    elif getattr(a, "skip_placement_suite", False):
         cmd.append("--final-skip-suite" if getattr(a, "final_skip_suite", False) else "--skip-placement-suite")
     if job["condition"] in SKIP_CONTROLS:
         cmd.extend(("--placement-semantic-root", str(a.placement_semantic_root)))
@@ -370,7 +431,7 @@ def worker_command(a, job, status_path, result_path, lock_fd):
 
 
 def execute_jobs(a, jobs, gpus, baselines, lock_fd):
-    extended = getattr(a, "skip_placement_suite", False)
+    extended = is_extended_suite(a)
     controls = archive_controls(a, jobs, baselines)
     pending = []
     for ds, condition in jobs:
@@ -432,7 +493,7 @@ def run_worker(a, ds, condition):
     if not gpu.isdecimal() or idle_gpus((gpu,)) != (gpu,):
         raise RuntimeError(f"Assigned GPU {gpu} is unavailable before starting {ds}_{condition}")
     key = f"{ds}_{condition}"
-    fresh_cache = getattr(a, "skip_placement_suite", False) and not (a.output / key / "verified.json").exists()
+    fresh_cache = is_extended_suite(a) and not (a.output / key / "verified.json").exists()
     result = run_condition(a, ds, condition, baseline_results()[ds], a.parent_lock_fd,
                            status_callback=lambda row: save(a.worker_status, row))
     if condition in SKIP_CONTROLS:
@@ -456,6 +517,9 @@ def run_worker(a, ds, condition):
 
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--relation-loss-suite", action="store_true", help="Compare base, intra, cross and both on final-layer residual LSTM")
+    p.add_argument("--intra-weight", type=float, default=10.)
+    p.add_argument("--cross-weight", type=float, default=4.)
     p.add_argument("--final-skip-suite", action="store_true", help="Final-only and four-stage residual placements")
     p.add_argument("--stage1-root", type=Path)
     p.add_argument("--output", type=Path)
@@ -483,24 +547,33 @@ def main(argv=None):
     p.add_argument("--worker-status", type=Path, help=argparse.SUPPRESS)
     p.add_argument("--parent-lock-fd", type=int, help=argparse.SUPPRESS)
     a = p.parse_args(argv)
+    if a.relation_loss_suite:
+        if a.final_skip_suite or a.skip_placement_suite:
+            p.error("Choose one experiment suite")
+        try:
+            relation_weights(RELATION_LOSS_SUITE[-1], a.intra_weight, a.cross_weight)
+        except ValueError as error:
+            p.error(str(error))
+        a.stage1_root = a.stage1_root or ROOT / "outputs/stage1_relation_loss_full_20261202"
+        a.output = a.output or ROOT / "outputs/stage2_relation_loss_semantic_20261202"
     if a.final_skip_suite:
         if a.skip_placement_suite:
             p.error("Choose one skip suite")
         a.skip_placement_suite = True
         a.stage1_root = a.stage1_root or ROOT / "outputs/stage1_final_skip_full_20261128"
         a.output = a.output or ROOT / "outputs/stage2_final_skip_semantic_20261128"
-    selected_suite = FINAL_SKIP_SUITE if a.final_skip_suite else SKIP_PLACEMENT_SUITE
+    selected_suite = RELATION_LOSS_SUITE if a.relation_loss_suite else FINAL_SKIP_SUITE if a.final_skip_suite else SKIP_PLACEMENT_SUITE
     if a.conditions is None:
-        a.conditions = selected_suite if a.skip_placement_suite else tuple(PLACEMENTS)
-    elif a.skip_placement_suite:
+        a.conditions = selected_suite if is_extended_suite(a) else tuple(PLACEMENTS)
+    elif is_extended_suite(a):
         if a.worker_result is None or any(c not in selected_suite for c in a.conditions):
             p.error("--skip-placement-suite selects all new placements; use --datasets for a dataset subset")
-    elif any(c in (*SKIP_PLACEMENT_SUITE, *FINAL_SKIP_SUITE) for c in a.conditions):
+    elif any(c in (*SKIP_PLACEMENT_SUITE, *FINAL_SKIP_SUITE, *RELATION_LOSS_SUITE) for c in a.conditions):
         p.error("Use --skip-placement-suite to include the matching controls")
     skip = SKIP_CONDITION in a.conditions
     gpu_selection = a.gpus if a.gpus is not None else a.gpu
     try:
-        gpus = parse_gpus(str(gpu_selection) if gpu_selection is not None else ("0,1,2" if skip or a.skip_placement_suite else "0"))
+        gpus = parse_gpus(str(gpu_selection) if gpu_selection is not None else ("0,1,2" if skip or is_extended_suite(a) else "0"))
     except ValueError as error:
         p.error(str(error))
     if len(set(a.datasets)) != len(a.datasets) or len(set(a.conditions)) != len(a.conditions):
@@ -514,7 +587,7 @@ def main(argv=None):
         a.stage1_root = a.stage1_root or ROOT / "outputs" / (
             "stage1_b3_skip_full_20261126" if skip else "stage1_placement_full_20261118")
         a.output = a.output or (ROOT / "outputs/stage2_b3_skip_semantic_20261126" if skip else PLACEMENT_OUTPUT)
-    if (skip or a.skip_placement_suite) and a.output.resolve() == a.placement_semantic_root.resolve():
+    if (skip or is_extended_suite(a)) and a.output.resolve() == a.placement_semantic_root.resolve():
         p.error("Use a distinct output for the residual experiment and its replacement control")
     a.project_root = ROOT
     a.statistics = a.statistics or a.stage1_root / "m3ed_common.json"
@@ -547,14 +620,16 @@ def main(argv=None):
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         # Subset invocations can contribute to a common summary only for the same input runs.
         identity = {name: str(getattr(a, name)) for name in INPUT_PATHS}
-        if skip or a.skip_placement_suite:
+        if skip or is_extended_suite(a):
             identity.update(conditions=list(a.conditions), placement_semantic_root=str(a.placement_semantic_root))
+        if a.relation_loss_suite:
+            identity.update(relation_loss_suite=True, intra_weight=a.intra_weight, cross_weight=a.cross_weight)
         identity_path = a.output / "inputs.json"
         if identity_path.exists() and read(identity_path) != identity:
             raise ValueError(f"Different input runs are already recorded at {a.output}; choose a new --output")
         if not identity_path.exists():
             save(identity_path, identity)
-        if skip or a.skip_placement_suite:
+        if skip or is_extended_suite(a):
             (a.output / "_SUCCESS").unlink(missing_ok=True)
         execute_jobs(a, jobs, gpus, baselines, lock.fileno())
     print(f"Completed {len(jobs)} requested Semantic jobs: {a.output / 'summary.json'}")

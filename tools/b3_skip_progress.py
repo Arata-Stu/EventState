@@ -11,7 +11,9 @@ import time
 
 from tools.b3_semantic_timing import semantic_remaining
 from tools.common_depth_parallel import parse_gpus
-from tools.placement_conditions import SKIP_CONDITION, SKIP_CONTROLS, SKIP_PLACEMENT_SUITE, FINAL_SKIP_SUITE, placement_label
+from tools.placement_conditions import (
+    SKIP_CONDITION, SKIP_CONTROLS, SKIP_PLACEMENT_SUITE, FINAL_SKIP_SUITE, RELATION_LOSS_SUITE, placement_label,
+)
 from tools.progress_eta import format_eta
 from tools.stage1_progress import read_stage1_progress
 
@@ -57,16 +59,20 @@ def queued_seconds(durations, slots):
     return max(loads)
 
 
-def snapshot(outputs, gpu_count, now, *, suite=False, final=False):
+def snapshot(outputs, gpu_count, now, *, suite=False, final=False, relation=False):
     conditions = SKIP_PLACEMENT_SUITE if suite else (SKIP_CONDITION,)
     tag, date = ("skip_placement", "20261128") if suite else ("b3_skip", "20261126")
     if final:
         conditions, tag, date = FINAL_SKIP_SUITE, "final_skip", "20261128"
+    if relation:
+        conditions, tag, date = RELATION_LOSS_SUITE, "relation_loss", "20261202"
     semantic_root = outputs / f"stage2_{tag}_semantic_{date}"
     title = "[全工程] 6・9・3+6+9層後のスキップ接続と3+6+9層後の置換対照" if suite else (
         f"[全工程] {SKIP_CONDITION} {placement_label(SKIP_CONDITION)}")
     if final:
         title = "[全工程] 12層後と3+6+9+12層後のスキップ接続"
+    if relation:
+        title = "[全工程] 12層後スキップの基本損失・Intra・Cross・両方"
     if (semantic_root / "_SUCCESS").is_file():
         return [f"{title} | 完了 | {semantic_root / 'summary.json'}"], True
 
@@ -90,7 +96,10 @@ def snapshot(outputs, gpu_count, now, *, suite=False, final=False):
         stages.append(durations)
     stage1_end = sum(queued_seconds(stage, slots) for stage in stages)
     if stage1_end > 0 and not unknown:
-        lines.append(f"  Stage 1本学習終了まで（GPU待ちを除く） {format_eta(stage1_end)}")
+        overhead = "、関係損失の追加計算時間は未計測" if relation else ""
+        lines.append(f"  Stage 1本学習終了まで（GPU待ちを除く{overhead}） {format_eta(stage1_end)}")
+    if relation:
+        lines.append("  初期予測は12層後E1の過去速度を使用。開始後は各条件の実測速度で更新。")
     semantic = []
     for cond in conditions:
         for dataset in DATASETS:
@@ -99,7 +108,7 @@ def snapshot(outputs, gpu_count, now, *, suite=False, final=False):
             lines.append(f"  Semantic {dataset.upper()} | {cond} {placement_label(cond)} | {detail}{estimate}")
             semantic.append(seconds)
             if missing:
-                unknown.append(f"{dataset.upper()} {missing}" + (f" ({cond})" if suite else ""))
+                unknown.append(f"{dataset.upper()} {missing}" + (f" ({cond})" if suite or final or relation else ""))
     stages.append(semantic)
 
     # The shell waits for both datasets before advancing to the next stage.
@@ -142,6 +151,7 @@ def main():
     parser.add_argument("--gpus", type=parse_gpus, default=parse_gpus("0,1,2"))
     parser.add_argument("--skip-placement-suite", action="store_true")
     parser.add_argument("--final-skip-suite", action="store_true")
+    parser.add_argument("--relation-loss-suite", action="store_true")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--watch", action="store_true", help="Refresh until the completion marker appears")
     mode.add_argument("--follow", action="store_true", help="Launch in a separate session and follow new output")
@@ -155,12 +165,15 @@ def main():
             "run_b3_skip.sh", "b3_skip_20261126.log")
         if args.final_skip_suite:
             script, log = "run_final_skip.sh", "final_skip_20261128.log"
+        if args.relation_loss_suite:
+            script, log = "run_relation_loss.sh", "relation_loss_20261202.log"
         command = ["bash", f"tools/{script}", ",".join(args.gpus)]
         return launch_and_follow(command, PROJECT / "outputs" / log)
     while args.parent_pid is None or os.getppid() == args.parent_pid:
         now = time.time()
         try:
-            lines, done = snapshot(PROJECT / "outputs", len(args.gpus), now, suite=args.skip_placement_suite, final=args.final_skip_suite)
+            lines, done = snapshot(PROJECT / "outputs", len(args.gpus), now, suite=args.skip_placement_suite,
+                                   final=args.final_skip_suite, relation=args.relation_loss_suite)
         except (OSError, ValueError, KeyError) as error:
             if not args.watch:
                 raise

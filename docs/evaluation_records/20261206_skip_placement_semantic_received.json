@@ -1,0 +1,269 @@
+{
+  "received_date": "2026-12-06",
+  "source": "user_pasted_server_summary_tables",
+  "server_project": "/home/iASL/Arata_repo/EventState",
+  "seed": 0,
+  "stage1": {
+    "updates": 99999,
+    "train_sequences": {
+      "dsec": 35,
+      "m3ed": 3
+    }
+  },
+  "evaluation": {
+    "dsec": "official test 3 sequences, head6train/2dev then8train refit",
+    "m3ed": "public val2 sequences, head3train, InternImage pseudo-labels, val-best head",
+    "feature": "h before distillation projector; frozen backbone; linear Semantic head",
+    "history_control": "same backbone and head, all active LSTM h/c reset before every event window"
+  },
+  "precision": {
+    "mIoU_all_decimals": 3,
+    "mIoU_quantile_decimals": 2,
+    "history_gain_pp_decimals": 3,
+    "reset_values": "derived from rounded printed values"
+  },
+  "completion_reported": {
+    "outputs/stage2_b3_skip_semantic_20261126": {
+      "completed": 2,
+      "expected": 2,
+      "success": true
+    },
+    "outputs/stage2_skip_placement_semantic_20261128": {
+      "completed": 8,
+      "expected": 8,
+      "success": true
+    },
+    "outputs/stage2_final_skip_semantic_20261128": {
+      "completed": 4,
+      "expected": 4,
+      "success": true
+    }
+  },
+  "provenance_limit": "Server summary tables received. Raw summaries/support hashes/learned gates not independently retrieved.",
+  "results": [
+    {
+      "dataset": "dsec",
+      "condition": "E1_b3_skip",
+      "label": "E1 Encoder＋LSTM（h蒸留）・Patchwise LSTM（3層後、学習可能な残差接続）",
+      "output_root": "outputs/stage2_b3_skip_semantic_20261126",
+      "mIoU_percent": {
+        "all": 60.811,
+        "p00_20": 56.76,
+        "p20_40": 62.25,
+        "p40_60": 63.63,
+        "p60_80": 57.49,
+        "p80_100": 51.55
+      },
+      "history_gain_pp": 1.262,
+      "reset_mIoU_percent_derived": 59.549
+    },
+    {
+      "dataset": "m3ed",
+      "condition": "E1_b3_skip",
+      "label": "E1 Encoder＋LSTM（h蒸留）・Patchwise LSTM（3層後、学習可能な残差接続）",
+      "output_root": "outputs/stage2_b3_skip_semantic_20261126",
+      "mIoU_percent": {
+        "all": 38.333,
+        "p00_20": 28.44,
+        "p20_40": 48.15,
+        "p40_60": 50.73,
+        "p60_80": 49.42,
+        "p80_100": 48.05
+      },
+      "history_gain_pp": 1.005,
+      "reset_mIoU_percent_derived": 37.328
+    },
+    {
+      "dataset": "dsec",
+      "condition": "E1_b3_6_9",
+      "label": "E1 Encoder＋LSTM（h蒸留）・Patchwise LSTM（3・6・9層後、置換対照）",
+      "output_root": "outputs/stage2_skip_placement_semantic_20261128",
+      "mIoU_percent": {
+        "all": 51.318,
+        "p00_20": 50.17,
+        "p20_40": 51.99,
+        "p40_60": 49.74,
+        "p60_80": 47.38,
+        "p80_100": 43.34
+      },
+      "history_gain_pp": null,
+      "reset_mIoU_percent_derived": null
+    },
+    {
+      "dataset": "dsec",
+      "condition": "E1_b3_6_9_skip",
+      "label": "E1 Encoder＋LSTM（h蒸留）・Patchwise LSTM（3・6・9層後、学習可能な残差接続）",
+      "output_root": "outputs/stage2_skip_placement_semantic_20261128",
+      "mIoU_percent": {
+        "all": 61.081,
+        "p00_20": 56.89,
+        "p20_40": 62.63,
+        "p40_60": 64.01,
+        "p60_80": 57.3,
+        "p80_100": 53.03
+      },
+      "history_gain_pp": 1.676,
+      "reset_mIoU_percent_derived": 59.405
+    },
+    {
+      "dataset": "dsec",
+      "condition": "E1_b6_skip",
+      "label": "E1 Encoder＋LSTM（h蒸留）・Patchwise LSTM（6層後、学習可能な残差接続）",
+      "output_root": "outputs/stage2_skip_placement_semantic_20261128",
+      "mIoU_percent": {
+        "all": 60.932,
+        "p00_20": 56.6,
+        "p20_40": 62.19,
+        "p40_60": 64.14,
+        "p60_80": 57.76,
+        "p80_100": 51.82
+      },
+      "history_gain_pp": 1.39,
+      "reset_mIoU_percent_derived": 59.542
+    },
+    {
+      "dataset": "dsec",
+      "condition": "E1_b9_skip",
+      "label": "E1 Encoder＋LSTM（h蒸留）・Patchwise LSTM（9層後、学習可能な残差接続）",
+      "output_root": "outputs/stage2_skip_placement_semantic_20261128",
+      "mIoU_percent": {
+        "all": 60.45,
+        "p00_20": 56.01,
+        "p20_40": 61.88,
+        "p40_60": 63.41,
+        "p60_80": 57.33,
+        "p80_100": 52.36
+      },
+      "history_gain_pp": 1.076,
+      "reset_mIoU_percent_derived": 59.374
+    },
+    {
+      "dataset": "m3ed",
+      "condition": "E1_b3_6_9",
+      "label": "E1 Encoder＋LSTM（h蒸留）・Patchwise LSTM（3・6・9層後、置換対照）",
+      "output_root": "outputs/stage2_skip_placement_semantic_20261128",
+      "mIoU_percent": {
+        "all": 28.118,
+        "p00_20": 20.73,
+        "p20_40": 35.13,
+        "p40_60": 37.56,
+        "p60_80": 35.95,
+        "p80_100": 34.8
+      },
+      "history_gain_pp": null,
+      "reset_mIoU_percent_derived": null
+    },
+    {
+      "dataset": "m3ed",
+      "condition": "E1_b3_6_9_skip",
+      "label": "E1 Encoder＋LSTM（h蒸留）・Patchwise LSTM（3・6・9層後、学習可能な残差接続）",
+      "output_root": "outputs/stage2_skip_placement_semantic_20261128",
+      "mIoU_percent": {
+        "all": 38.529,
+        "p00_20": 28.77,
+        "p20_40": 47.65,
+        "p40_60": 50.18,
+        "p60_80": 49.55,
+        "p80_100": 48.07
+      },
+      "history_gain_pp": 0.642,
+      "reset_mIoU_percent_derived": 37.887
+    },
+    {
+      "dataset": "m3ed",
+      "condition": "E1_b6_skip",
+      "label": "E1 Encoder＋LSTM（h蒸留）・Patchwise LSTM（6層後、学習可能な残差接続）",
+      "output_root": "outputs/stage2_skip_placement_semantic_20261128",
+      "mIoU_percent": {
+        "all": 37.881,
+        "p00_20": 28.18,
+        "p20_40": 47.47,
+        "p40_60": 50.03,
+        "p60_80": 49.27,
+        "p80_100": 47.84
+      },
+      "history_gain_pp": 0.474,
+      "reset_mIoU_percent_derived": 37.407
+    },
+    {
+      "dataset": "m3ed",
+      "condition": "E1_b9_skip",
+      "label": "E1 Encoder＋LSTM（h蒸留）・Patchwise LSTM（9層後、学習可能な残差接続）",
+      "output_root": "outputs/stage2_skip_placement_semantic_20261128",
+      "mIoU_percent": {
+        "all": 38.649,
+        "p00_20": 28.61,
+        "p20_40": 48.25,
+        "p40_60": 50.76,
+        "p60_80": 49.92,
+        "p80_100": 48.14
+      },
+      "history_gain_pp": 1.216,
+      "reset_mIoU_percent_derived": 37.433
+    },
+    {
+      "dataset": "dsec",
+      "condition": "E1_b12_skip",
+      "label": "E1 Encoder＋LSTM（h蒸留）・Patchwise LSTM（12層後、学習可能な残差接続）",
+      "output_root": "outputs/stage2_final_skip_semantic_20261128",
+      "mIoU_percent": {
+        "all": 60.601,
+        "p00_20": 56.62,
+        "p20_40": 61.77,
+        "p40_60": 63.26,
+        "p60_80": 57.74,
+        "p80_100": 51.73
+      },
+      "history_gain_pp": 0.598,
+      "reset_mIoU_percent_derived": 60.003
+    },
+    {
+      "dataset": "dsec",
+      "condition": "E1_b3_6_9_12_skip",
+      "label": "E1 Encoder＋LSTM（h蒸留）・Patchwise LSTM（3・6・9・12層後、学習可能な残差接続）",
+      "output_root": "outputs/stage2_final_skip_semantic_20261128",
+      "mIoU_percent": {
+        "all": 61.828,
+        "p00_20": 57.63,
+        "p20_40": 63.21,
+        "p40_60": 65.05,
+        "p60_80": 58.33,
+        "p80_100": 53.6
+      },
+      "history_gain_pp": 2.049,
+      "reset_mIoU_percent_derived": 59.779
+    },
+    {
+      "dataset": "m3ed",
+      "condition": "E1_b12_skip",
+      "label": "E1 Encoder＋LSTM（h蒸留）・Patchwise LSTM（12層後、学習可能な残差接続）",
+      "output_root": "outputs/stage2_final_skip_semantic_20261128",
+      "mIoU_percent": {
+        "all": 38.522,
+        "p00_20": 27.85,
+        "p20_40": 48.5,
+        "p40_60": 50.89,
+        "p60_80": 49.87,
+        "p80_100": 48.27
+      },
+      "history_gain_pp": 0.589,
+      "reset_mIoU_percent_derived": 37.933
+    },
+    {
+      "dataset": "m3ed",
+      "condition": "E1_b3_6_9_12_skip",
+      "label": "E1 Encoder＋LSTM（h蒸留）・Patchwise LSTM（3・6・9・12層後、学習可能な残差接続）",
+      "output_root": "outputs/stage2_final_skip_semantic_20261128",
+      "mIoU_percent": {
+        "all": 39.855,
+        "p00_20": 29.68,
+        "p20_40": 49.08,
+        "p40_60": 51.99,
+        "p60_80": 50.22,
+        "p80_100": 48.41
+      },
+      "history_gain_pp": 1.4,
+      "reset_mIoU_percent_derived": 38.455
+    }
+  ]
+}

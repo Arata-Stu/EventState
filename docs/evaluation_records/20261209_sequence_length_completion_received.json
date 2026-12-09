@@ -1,0 +1,49 @@
+{
+  "received_date": "2026-12-09",
+  "evidence": "user_pasted_terminal_completion_logs",
+  "dataset": "m3ed",
+  "seed": 0,
+  "model": "E1 Encoder＋LSTM（h蒸留）・Patchwise LSTM・12層後1個スキップ",
+  "conditions": [
+    {
+      "condition": "E1_b12_skip_seq16",
+      "sequence_length": 16,
+      "branch_batch_size": 2,
+      "detach_state_every": null
+    },
+    {
+      "condition": "E1_b12_skip_seq32_d16",
+      "sequence_length": 32,
+      "branch_batch_size": 1,
+      "detach_state_every": 16
+    },
+    {
+      "condition": "E1_b12_skip_seq32",
+      "sequence_length": 32,
+      "branch_batch_size": 1,
+      "detach_state_every": null
+    }
+  ],
+  "source_global_step": 99999,
+  "additional_successful_updates": 10000,
+  "smoke_updates": 99,
+  "frames_per_optimizer_attempt": 64,
+  "stage1_split": "m3ed_stage1_common_v1 train3",
+  "semantic_split": "m3ed_semantic_common_v1 train3 / public val2",
+  "reported_semantic_heads": 6,
+  "reported_reused_heads": 2,
+  "summary": "/home/iASL/Arata_repo/EventState/outputs/stage2_sequence_length_semantic_20261208/summary.json",
+  "stage1_roots": [
+    "outputs/stage1_sequence_length_smoke_20261208",
+    "outputs/stage1_sequence_length_full_20261208"
+  ],
+  "pipeline_root": "outputs/sequence_length_20261208",
+  "raw_logs": [
+    "Completed 6 sequence-length Semantic heads (2 reused): /home/iASL/Arata_repo/EventState/outputs/stage2_sequence_length_semantic_20261208/summary.json",
+    "Completed sequence-length study: /home/iASL/Arata_repo/EventState/outputs/stage2_sequence_length_semantic_20261208/summary.json"
+  ],
+  "scores_received": false,
+  "raw_artifacts_independently_rechecked": false,
+  "natural_low_activity_onset_evaluated": false,
+  "object_tracking_evaluated": false
+}

@@ -69,7 +69,8 @@ class PipelineProgressTests(unittest.TestCase):
             project = Path(tmp)
             tools = project / "tools"
             tools.mkdir()
-            for name in ("run_b3_skip.sh", "run_skip_placements.sh", "run_final_skip.sh", "b3_skip_progress.py", "b3_semantic_timing.py",
+            for name in ("run_b3_skip.sh", "run_skip_placements.sh", "run_final_skip.sh", "run_relation_loss.sh",
+                         "b3_skip_progress.py", "b3_semantic_timing.py",
                          "common_depth_parallel.py", "depth_slots.py", "progress_eta.py",
                          "placement_conditions.py", "memory_ablation_conditions.py", "stage1_progress.py", "summarize_training_logs.py"):
                 shutil.copy(progress.PROJECT / "tools" / name, tools)
@@ -132,6 +133,30 @@ class PipelineProgressTests(unittest.TestCase):
             lines, done = progress.snapshot(project / "outputs", 3, time.time(), final=True)
             self.assertFalse(done)
             self.assertEqual(sum("Stage 1 full " in line for line in lines), 4)
+
+            coefficients = dict(os.environ, RELATION_INTRA_WEIGHT="2.5", RELATION_CROSS_WEIGHT="0.5")
+            relation_run = subprocess.run(["bash", "tools/run_relation_loss.sh", "--follow", "0,2"],
+                                         cwd=project, env=coefficients, capture_output=True, text=True, timeout=12)
+            self.assertEqual(relation_run.returncode, 0, relation_run.stderr)
+            commands = [line for line in relation_run.stdout.splitlines() if line.startswith("worker ")]
+            self.assertEqual(len(commands), 3, relation_run.stdout)
+            self.assertTrue(all("--relation-loss-suite" in line and "--gpus 0,2" in line
+                                and "--intra-weight 2.5 --cross-weight 0.5" in line for line in commands))
+            self.assertIn("stage1_relation_loss_full_20261202", commands[1])
+            self.assertIn(commands[2], (log.parent / "relation_loss_20261202.log").read_text())
+            lines, done = progress.snapshot(project / "outputs", 3, time.time(), relation=True)
+            self.assertFalse(done)
+            self.assertEqual(sum("Stage 1 full " in line for line in lines), 8)
+            self.assertTrue(any("追加計算時間は未計測" in line for line in lines))
+            completed = project / "outputs/stage2_relation_loss_semantic_20261202"
+            completed.mkdir()
+            (completed / "_SUCCESS").touch()
+            self.assertTrue(progress.snapshot(project / "outputs", 3, time.time(), relation=True)[1])
+            smoke = subprocess.run(["bash", "tools/run_relation_loss.sh", "--smoke-only", "2"],
+                                    cwd=project, env=coefficients, capture_output=True, text=True, timeout=12)
+            commands = [line for line in smoke.stdout.splitlines() if line.startswith("worker ")]
+            self.assertEqual(len(commands), 1, smoke.stdout)
+            self.assertIn("--stage smoke", commands[0])
 
     def wait_for_text(self, path, expected):
         until = time.monotonic() + 6

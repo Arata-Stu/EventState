@@ -10,7 +10,7 @@ from event_state.dense.common_protocol import load_common, audit_common
 from event_state.dense.protocol import digest, load_protocol
 from tools.placement_conditions import PLACEMENTS, SKIP_CONDITION, placement_label
 from tools.placement_gpu import PROJECT, semantic_worker_gpus
-from tools.run_stage1_common import plan
+from tools.run_stage1_common import plan, validate_relation_run
 from tools.stage1_progress import Stage1JobProgress, read_stage1_progress
 from tools.progress_eta import format_eta
 from event_state.dense.stream_lanes import segments, FullStreamBatchSampler
@@ -215,7 +215,43 @@ class CommonTests(unittest.TestCase):
                     ['E1_b12_skip', 'E1_b3_6_9_12_skip'] * 2)
                 self.assertEqual([j['after_blocks'] for j in final_jobs], [[12], [3, 6, 9, 12]] * 2)
                 self.assertTrue(all(j['residual_skip'] and j['steps'] == steps for j in final_jobs))
-                a.final_skip_suite = False
+                a.final_skip_suite, a.skip_placement_suite = False, False
+                a.relation_loss_suite = True
+                a.intra_weight, a.cross_weight = 2.5, 1.25
+                relations = plan(a)
+                arms = {'E1_b12_skip_rel_base': (0., 0.), 'E1_b12_skip_rel_intra': (2.5, 0.),
+                        'E1_b12_skip_rel_cross': (0., 1.25), 'E1_b12_skip_rel_both': (2.5, 1.25)}
+                self.assertEqual([j['name'] for j in relations],
+                                 [f'{ds}_{arm}_w1' for ds in ('dsec', 'm3ed') for arm in arms])
+                for job in relations:
+                    self.assertEqual((job['steps'], job['world'], job['after_blocks']), (steps, 1, [12]))
+                    recipe = job['loss_recipe']
+                    self.assertEqual((recipe['intra_weight'], recipe['cross_weight']), arms[job['condition']])
+                    self.assertEqual(recipe['relation_gradient_diagnostics'], stage == 'smoke')
+                    self.assertIn('++loss.kind=cosine_relation', job['command'])
+                    self.assertIn('++dataset.activity_mask=false', job['command'])
+                    self.assertIn('++model.temporal.residual_skip=true', job['command'])
+                saved_root = root / f'complete_{stage}'
+                saved_root.mkdir()
+                (saved_root / '_SUCCESS').touch()
+                (saved_root / 'plan.json').write_text(json.dumps(relations))
+                for job in relations:
+                    checkpoint = saved_root / job['name'] / 'checkpoints' / f'step_{steps:08d}.pt'
+                    checkpoint.parent.mkdir(parents=True)
+                    checkpoint.write_bytes(b'checkpoint')
+                validate_relation_run(saved_root, 2.5, 1.25, stage)
+                with self.assertRaisesRegex(ValueError, 'recipe/checkpoint'):
+                    validate_relation_run(saved_root, 3.0, 1.25, stage)
+                with self.assertRaisesRegex(ValueError, 'relation-loss-suite'):
+                    a.skip_placement_suite = True
+                    plan(a)
+                a.skip_placement_suite = False
+                for coefficient in (0, -1, float('inf'), float('nan')):
+                    a.intra_weight = coefficient
+                    with self.assertRaisesRegex(ValueError, 'finite and positive'):
+                        plan(a)
+                a.intra_weight = 10.0
+                a.relation_loss_suite = False
                 a.placement_suite, a.skip_placement_suite = True, False
             self.assertFalse(a.output_root.exists())
             stats['sequences'] = ['wrong']

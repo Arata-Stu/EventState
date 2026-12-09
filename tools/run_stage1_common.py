@@ -21,7 +21,8 @@ sys.path.insert(0, str(PROJECT))
 from event_state.dense.common_protocol import load_common
 from event_state.dense.protocol import digest
 from tools.placement_conditions import (
-    PLACEMENTS, PLACEMENT_BLOCKS, SKIP_CONDITION, SKIP_CONTROLS, SKIP_PLACEMENT_SUITE, FINAL_SKIP_SUITE, placement_label,
+    PLACEMENTS, PLACEMENT_BLOCKS, SKIP_CONDITION, SKIP_CONTROLS, SKIP_PLACEMENT_SUITE, FINAL_SKIP_SUITE,
+    RELATION_LOSS_SUITE, placement_label, relation_weights,
 )
 from tools.run_dense_pretrain import _hydra_object
 from tools.stage1_progress import Stage1JobProgress
@@ -37,9 +38,13 @@ DEFAULT_PREFLIGHT_TESTS = (
 def plan(a):
     skip = getattr(a, 'b3_skip', False)
     skip_suite = getattr(a, 'skip_placement_suite', False)
+    relation_suite = getattr(a, 'relation_loss_suite', False)
     suite = getattr(a, 'placement_suite', False)
     first_stage = getattr(a, 'lstm_from_stage', None)
     four_stage = getattr(a, 'four_stage_lstm', False) or first_stage is not None
+    if relation_suite and (suite or skip or skip_suite or getattr(a, 'final_skip_suite', False)
+                           or four_stage or a.phase == 'ddp'):
+        raise ValueError('--relation-loss-suite requires single-GPU jobs and no other placement flags')
     if skip_suite and (suite or skip or four_stage or a.phase == 'ddp'):
         raise ValueError('--skip-placement-suite requires single-GPU jobs and no other placement flags')
     if skip and (suite or four_stage or a.phase == 'ddp'):
@@ -51,6 +56,8 @@ def plan(a):
         placements = (SKIP_CONDITION,)
     elif skip_suite:
         placements = FINAL_SKIP_SUITE if getattr(a, 'final_skip_suite', False) else SKIP_PLACEMENT_SUITE
+    elif relation_suite:
+        placements = RELATION_LOSS_SUITE
     gpus = a.gpus.split(',')
     valid_ids = all(x.isdigit() for x in gpus)
     distinct_ids = valid_ids and len({int(x) for x in gpus}) == len(gpus)
@@ -154,6 +161,15 @@ def plan(a):
                     cmd.append('++model.temporal.residual_skip=true')
             if four_stage or placements:
                 cmd.append(f"experiment.name={variant}_h_distill")
+            recipe = None
+            if relation_suite:
+                recipe = relation_recipe(condition_id, getattr(a, 'intra_weight', 10.0),
+                                         getattr(a, 'cross_weight', 4.0), a.stage)
+                cmd += ['++loss.kind=cosine_relation',
+                        f'++loss.intra_weight={recipe["intra_weight"]}',
+                        f'++loss.cross_weight={recipe["cross_weight"]}',
+                        '++loss.gram_row_chunk_size=128',
+                        '++loss.relation_gradient_diagnostics=' + str(recipe['relation_gradient_diagnostics']).lower()]
             job = dict(name=name, label=label, world=world, command=cmd, steps=steps,
                 effective_clips=2 * branch_batch * accumulation * world,
                 planned_frames=steps * 2 * branch_batch * accumulation * world * clip,
@@ -163,8 +179,41 @@ def plan(a):
                 job.update(condition=condition_id, after_blocks=list(blocks))
                 if condition_id in SKIP_CONTROLS:
                     job['residual_skip'] = True
+            if recipe is not None:
+                job['loss_recipe'] = recipe
             jobs.append(job)
     return sorted(jobs, key=lambda j: j['world'])
+
+
+def relation_recipe(condition, intra_weight, cross_weight, stage):
+    if stage not in ('smoke', 'full'):
+        raise ValueError('Expected smoke or full stage')
+    intra, cross = relation_weights(condition, intra_weight, cross_weight)
+    return dict(kind='cosine_relation', cosine_weight=1.0, mse_weight=1.0,
+                intra_weight=intra, cross_weight=cross, gram_row_chunk_size=128,
+                relation_gradient_diagnostics=stage == 'smoke', activity_mask=False)
+
+
+def validate_relation_run(root, intra_weight, cross_weight, stage):
+    """Check a completed Stage 1 before a wrapper reuses it with requested coefficients."""
+    root = Path(root)
+    if not (root / '_SUCCESS').is_file():
+        raise ValueError(f'Missing completed Stage 1 marker: {root}')
+    jobs = json.loads((root / 'plan.json').read_text())
+    expected = {f'{ds}_{cond}_w1': cond for ds in ('dsec', 'm3ed') for cond in RELATION_LOSS_SUITE}
+    if len(jobs) != len(expected) or {j['name'] for j in jobs} != expected.keys():
+        raise ValueError(f'Completed relation run has different jobs: {root}')
+    steps = 99 if stage == 'smoke' else 99999
+    for job in jobs:
+        condition = expected[job['name']]
+        checkpoint = root / job['name'] / 'checkpoints' / f'step_{steps:08d}.pt'
+        recipe = relation_recipe(condition, intra_weight, cross_weight, stage)
+        if (job.get('condition') != condition or job.get('loss_recipe') != recipe
+                or job.get('after_blocks') != [12] or job.get('residual_skip') is not True
+                or job.get('world') != 1 or job.get('steps') != steps
+                or not checkpoint.is_file() or checkpoint.stat().st_size == 0):
+            raise ValueError(f'Completed relation run recipe/checkpoint differs: {root}, {condition}')
+    return jobs
 
 
 def execute(a, jobs):
@@ -194,7 +243,7 @@ def execute(a, jobs):
     pending, running = list(jobs), []
     progress = {}
     gpu_ids = a.gpus.split(',')
-    skip_suite = getattr(a, 'skip_placement_suite', False)
+    skip_suite = getattr(a, 'skip_placement_suite', False) or getattr(a, 'relation_loss_suite', False)
     check_idle = getattr(a, 'b3_skip', False) or skip_suite
     if skip_suite:
         from tools.placement_gpu import idle_placement_gpus as idle_gpus
@@ -280,9 +329,15 @@ def main():
     p.add_argument('--skip-placement-suite', action='store_true',
                    help='Train block-6, block-9 and blocks-3/6/9 skip models and their missing 3/6/9 replacement control')
     p.add_argument('--final-skip-suite', action='store_true', help='Train final-only and all-four residual placements')
+    p.add_argument('--relation-loss-suite', action='store_true',
+                   help='Compare baseline, Intra, Cross and both on the final-only skip model')
+    p.add_argument('--intra-weight', type=float, default=10.0)
+    p.add_argument('--cross-weight', type=float, default=4.0)
     p.add_argument('--execute', action='store_true')
     p.add_argument('--skip-preflight', action='store_true', help='Only after same-code server preflight passes')
     a = p.parse_args()
+    if a.relation_loss_suite and a.output_root is None:
+        a.output_root = PROJECT / 'outputs' / f'stage1_relation_loss_{a.stage}_20261202'
     if a.final_skip_suite:
         if a.skip_placement_suite:
             p.error('Choose one skip suite')
@@ -296,8 +351,10 @@ def main():
             a.output_root = PROJECT / 'outputs' / f'stage1_b3_skip_{a.stage}_20261126'
         else:
             p.error('--output-root is required for this run')
-    if a.placement_suite or a.b3_skip or a.skip_placement_suite:
+    if a.placement_suite or a.b3_skip or a.skip_placement_suite or a.relation_loss_suite:
         a.preflight_tests = DEFAULT_PREFLIGHT_TESTS + ('tests/test_four_stage_depth.py',)
+    if a.relation_loss_suite:
+        a.preflight_tests += ('tests/test_relation_loss.py',)
     jobs = plan(a)
     for job in jobs:
         print(f'{job["name"]} {job["label"]}: clips/update={job["effective_clips"]}, steps={job["steps"]}, frames={job["planned_frames"]}')

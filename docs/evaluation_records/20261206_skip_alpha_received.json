@@ -1,0 +1,73 @@
+{
+  "received_date": "2026-12-06",
+  "source": "user_pasted_server_history_json_alpha_values",
+  "server_project": "/home/iASL/Arata_repo/EventState",
+  "stage1_root": "outputs/stage1_final_skip_full_20261128",
+  "semantic_output_root": "outputs/stage2_final_skip_semantic_20261128",
+  "seed": 0,
+  "stage1": {
+    "updates": 99999,
+    "train_sequences": {"dsec": 35, "m3ed": 3}
+  },
+  "evaluation_splits": {
+    "dsec": "official Semantic test3; frozen backbone; head6train/2dev then8train refit",
+    "m3ed": "public Semantic val2; frozen backbone; head3train; InternImage pseudo-labels; val-best head"
+  },
+  "alpha_definition": {
+    "initial_value": 0,
+    "scope": "one learned scalar per insertion, shared across spatial positions, channels and time",
+    "training": "learned during Stage1; fixed during frozen-backbone Semantic evaluation",
+    "constraint": "unconstrained; no sigmoid, clamp, positivity or upper-bound constraint",
+    "branch_output": "PatchwiseLSTM hidden output followed by a learned nn.Linear projection, including bias",
+    "nonfinal_addition": "raw ViT patch tokens + alpha * projected LSTM output, then backbone norm for the exposed tap",
+    "final_addition": "normalized final ViT z + alpha * projected LSTM output"
+  },
+  "printed_alpha_decimals": 8,
+  "provenance_limit": "Values read by the user from saved server history.json evaluation.learned_skip_scales. Raw files and checkpoint hashes were not independently retrieved in this turn.",
+  "results": [
+    {
+      "dataset": "dsec",
+      "condition": "E1_b12_skip",
+      "label": "E1 Encoder＋LSTM（h蒸留）・Patchwise LSTM（12層後1個スキップ）",
+      "history_path": "outputs/stage2_final_skip_semantic_20261128/dsec_E1_b12_skip/history.json",
+      "learned_skip_scales": {"12": -0.66966021}
+    },
+    {
+      "dataset": "dsec",
+      "condition": "E1_b3_6_9_12_skip",
+      "label": "E1 Encoder＋LSTM（h蒸留）・Patchwise LSTM（3・6・9・12層後4段スキップ）",
+      "history_path": "outputs/stage2_final_skip_semantic_20261128/dsec_E1_b3_6_9_12_skip/history.json",
+      "learned_skip_scales": {
+        "3": -0.53245300,
+        "6": -1.01868987,
+        "9": 1.33828747,
+        "12": -0.35726804
+      }
+    },
+    {
+      "dataset": "m3ed",
+      "condition": "E1_b12_skip",
+      "label": "E1 Encoder＋LSTM（h蒸留）・Patchwise LSTM（12層後1個スキップ）",
+      "history_path": "outputs/stage2_final_skip_semantic_20261128/m3ed_E1_b12_skip/history.json",
+      "learned_skip_scales": {"12": -0.91535193}
+    },
+    {
+      "dataset": "m3ed",
+      "condition": "E1_b3_6_9_12_skip",
+      "label": "E1 Encoder＋LSTM（h蒸留）・Patchwise LSTM（3・6・9・12層後4段スキップ）",
+      "history_path": "outputs/stage2_final_skip_semantic_20261128/m3ed_E1_b3_6_9_12_skip/history.json",
+      "learned_skip_scales": {
+        "3": -0.54464602,
+        "6": -0.96362239,
+        "9": 1.49708533,
+        "12": -0.58202916
+      }
+    }
+  ],
+  "interpretation_limits": [
+    "For u = W * h_internal + b, the inference contribution alpha * u is unchanged by (alpha, W, b) -> (-alpha, -W, -b). More generally, nonzero scale can be exchanged between alpha and the output projection. This concerns the represented inference function, not invariance of training dynamics or regularization.",
+    "Alpha sign does not identify whether memory helps or hurts; its magnitude alone does not identify branch strength, temporal contribution or memory duration.",
+    "Common signs across the two datasets are an observed pattern in seed0, not independent evidence of fixed semantic roles for these stages.",
+    "Branch-to-identity norm ratios, feature directions and per-stage state-reset interventions are unmeasured."
+  ]
+}

@@ -1,6 +1,6 @@
 # EventState 実験結果台帳
 
-最終更新: 2026-11-28
+最終更新: 2026-12-08
 
 2026-11-10ユーザー訂正：現在はSemantic segmentation・Depthが最優先、次に可能ならFlow。
 Detectionは過去に多数実験したが、現在の優先度は低い。活動5分位をSemantic/Depthにも接続する実装を依頼。
@@ -3284,3 +3284,417 @@ DSEC公開val 4系列の視差MAEは12層後の1.8708 pxから4段の2.3590 px�
 3層後置換の全体51.218%から9.593ポイント回復し、12層後の60.483%も全体・各活動群で上回った。毎窓リセット時の全体は表示値から約59.549%。履歴を保持する効果は全5群で正、Q1で最大だった。αは初期値0から0.6751672625541687になった。12層後との差の再現性は単一seedでは未確認。
 
 Stage 1本学習の完了印 `outputs/stage1_b3_skip_full_20261126/_SUCCESS` はTrue。報告時点でM3ED公開valのSemantic・履歴評価の両ファイルは未生成、両データセットを対象とするSemantic親の完了印もFalse。
+
+## 112. 容量確保後、3層後スキップのM3ED Semanticが特徴抽出に進行（2026-11-28）
+
+ユーザー提供の `outputs/all_skip_20261128.log` の23:49 JST以降の出力で、`E1_b3_skip` E1 Encoder＋LSTM（h蒸留、3層後スキップ）、seed 0のM3ED Semantic workerがGPU 0で起動したことを確認。Stage 1は共通train3系列・99,999更新の既存完了重みを使用し、Semanticはtrain3／公開val2系列。scratch空きは20.8から307.9 GiBに増加し、30.0 GiBの予約が可能になった。解放した個別ファイルの一覧は未受領。
+
+特徴抽出は43,047入力窓のうち908窓（2%）から1,979窓（5%）に増加、最新速度35.63 window/s、抽出の終了見込みは11/29 00:09 JST。workerログは `outputs/stage2_b3_skip_semantic_20261126/logs/dispatch-763a69b15f8c4d1b8a57efbff87a3df2/m3ed_E1_b3_skip.log`。新規mIoU・履歴評価結果は未受領。旧23:43 JSTの容量不足Tracebackも追記型の親ログに残る。
+
+## 113. 3層後スキップ接続のM3ED Semantic評価（2026-11-29受領）
+
+ユーザーがsig-gpu5の `/home/iASL/Arata_repo/EventState/outputs/stage2_b3_skip_semantic_20261126/m3ed_E1_b3_skip/verified.json` を提示し、Semantic評価の完了を確認。全条件がE1 Encoder＋LSTM（h蒸留）・Patchwise LSTM。比較は `E1`（12層後・直接接続）、`E1_b3`（3層後・直接接続）、`E1_b3_skip`（3層後・スキップ接続）。seed 0、共通train 3系列でStage 1を99,999更新して凍結。Semantic headはtrain 3系列で学習し、公開val 2系列（car_urban_day_rittenhouse、car_urban_day_ucity_small_loop）のInternImage疑似ラベルで選択・評価した。
+
+- Stage 1重みは `outputs/stage1_b3_skip_full_20261126/m3ed_E1_b3_skip_w1/checkpoints/step_00099999.pt`。
+- Semanticのheadは `outputs/stage2_b3_skip_semantic_20261126/m3ed_E1_b3_skip/run-df4b1f7defa3/h/best.pt`。同じ `h/` の `activity_groups.json` が活動量別レポート。
+- 3層後直接接続の照合記録は `outputs/stage2_placement_semantic_20261118/m3ed_E1_b3/verified.json`。
+
+全スコアはmIoU（%）、差はポイント。12層後のスコアは受領したスキップ接続のmIoUと `delta_from_final_block_only_pp` から復元し、§102の表示値と照合した。
+
+| M3ED公開val | `E1` 12層後・直接接続 | `E1_b3` 3層後・直接接続 | `E1_b3_skip` 3層後・スキップ接続 | スキップ − 3層後直接 | スキップ − 12層後基準 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 全体 | 38.701 | 30.963 | 38.333 | +7.370 | −0.368 |
+| Q1（最低活動） | 29.109 | 22.538 | 28.439 | +5.901 | −0.671 |
+| Q2 | 49.157 | 38.091 | 48.149 | +10.058 | −1.008 |
+| Q3 | 51.423 | 41.052 | 50.727 | +9.675 | −0.696 |
+| Q4 | 49.703 | 39.952 | 49.419 | +9.467 | −0.283 |
+| Q5（最高活動） | 47.394 | 37.375 | 48.049 | +10.675 | +0.655 |
+
+3層後のスキップ接続はDSEC公式test（§111）とM3ED公開valの全活動群で同位置の直接接続を上回った。12層後の基準に対する全体差はDSECで+0.328ポイント、M3EDで−0.368ポイント。M3EDの履歴リセット評価 `history.json` と親の完了印 `_SUCCESS` は未確認。
+
+## 114. 最終層・4段スキップのStage 1本学習を3 GPUで実行中（2026-12-04）
+
+ユーザー提供の12/04 18:15 JST頃の進捗ログ。全行E1 Encoder＋LSTM（h蒸留）、seed 0、DSEC共通train35／M3ED共通train3、予定99,999更新。出力先は `outputs/stage1_final_skip_full_20261128/{dataset}_{condition}_w1/`。smoke4条件は全て更新完了表示。
+
+| dataset・条件 | GPU | 最後のstep | 最後のtrain loss | 壁時計の実測速度による終了見込み（JST） |
+| --- | ---: | ---: | ---: | --- |
+| DSEC E1_b12_skip（12層後スキップ） | 0 | 81,500 | 0.095561 | 12/05 02:28 |
+| DSEC E1_b3_6_9_12_skip（4段スキップ） | 1 | 81,500 | 0.073586 | 12/05 02:28 |
+| M3ED E1_b12_skip（12層後スキップ） | — | 更新完了表示 | 未受領 | — |
+| M3ED E1_b3_6_9_12_skip（4段スキップ） | 2 | 32,220 | 0.065246 | 12/05 16:24 |
+
+複数行でstepの増加を確認。表のlossは個別stepの値で、区間平均ではない。各workerの壁時計による残りと、throughputから外挿した全工程表示に差があり、M3ED4段の残りは個別約22.1時間に対して全工程側は約11.8時間。Semanticと履歴リセット評価の完了・新スコアは未確認。
+
+## 115. 最終層・4段スキップのSemantic・履歴評価完了ログ（2026-12-06）
+
+ユーザーから `Completed 4 requested Semantic jobs: /home/iASL/Arata_repo/EventState/outputs/stage2_final_skip_semantic_20261128/summary.json` を受領。対象はE1 Encoder＋LSTM（h蒸留）の `E1_b12_skip`（12層後スキップ）と `E1_b3_6_9_12_skip`（4段スキップ）、DSEC・M3ED各2条件、seed 0。Stage 1は共通train35／train3で99,999更新し、backboneを凍結してSemantic headを学習。DSEC公式test3系列、M3ED公開val2系列を全体・活動5群で評価し、各条件の同じheadで毎窓LSTM状態リセットも採点する。
+
+現行ランチャーは必要な履歴評価とワーカー正常終了後にこのメッセージを出す。3群を順に実行する元の一括スクリプトの最終群に相当し、そのまま継続した実行であれば、先行群も正常終了したことになる。最終群の新規mIoU・履歴効果・α、親の完了印とsummary実体は未受領。Intra/Crossの損失比較は別出力 `outputs/stage2_relation_loss_semantic_20261202/` に属し、今回の完了ログには含まれない。
+
+## 116. スキップ6配置と3段直接接続の全14 Semantic・履歴結果（2026-12-06）
+
+ユーザーがsig-gpu5の3群のsummaryから出力した表と完了印を受領。3層後群2/2、6・9・3+6+9群8/8、最終層群4/4、親の完了印は全てTrue。全行E1 Encoder＋LSTM（h蒸留）、Patchwise LSTM、seed 0、共通Stage 1 DSEC train35／M3ED train3、99,999更新。backboneを凍結して最終h特徴にlinear Semantic headを学習し、DSEC公式test3系列、M3ED公開val2系列を評価。DSECは6 train／2 devでepoch選択後8 trainでrefit、M3EDは3 train／2 valで最良head選択。各スキップ条件は同じbackbone/headで全LSTM状態を毎窓リセットした場合も採点した。
+
+出力先は `outputs/stage2_b3_skip_semantic_20261126/`、`outputs/stage2_skip_placement_semantic_20261128/`、`outputs/stage2_final_skip_semantic_20261128/` の各 `summary.json`。以下は受領した表示値。全体は小数第3位、活動群は第2位、履歴差は第3位までの精度。実ファイルの再hashとαの回収は未実施。[全受領値と条件・出力先](evaluation_records/20261206_skip_placement_semantic_received.json)
+
+| dataset・条件ID | 全体 mIoU (%) | Q1 | Q2 | Q3 | Q4 | Q5 | 履歴保持 − 毎窓リセット (pt) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| DSEC `E1_b3_skip` | 60.811 | 56.76 | 62.25 | 63.63 | 57.49 | 51.55 | +1.262 |
+| M3ED `E1_b3_skip` | 38.333 | 28.44 | 48.15 | 50.73 | 49.42 | 48.05 | +1.005 |
+| DSEC `E1_b3_6_9` | 51.318 | 50.17 | 51.99 | 49.74 | 47.38 | 43.34 | — |
+| DSEC `E1_b3_6_9_skip` | 61.081 | 56.89 | 62.63 | 64.01 | 57.30 | 53.03 | +1.676 |
+| DSEC `E1_b6_skip` | 60.932 | 56.60 | 62.19 | 64.14 | 57.76 | 51.82 | +1.390 |
+| DSEC `E1_b9_skip` | 60.450 | 56.01 | 61.88 | 63.41 | 57.33 | 52.36 | +1.076 |
+| M3ED `E1_b3_6_9` | 28.118 | 20.73 | 35.13 | 37.56 | 35.95 | 34.80 | — |
+| M3ED `E1_b3_6_9_skip` | 38.529 | 28.77 | 47.65 | 50.18 | 49.55 | 48.07 | +0.642 |
+| M3ED `E1_b6_skip` | 37.881 | 28.18 | 47.47 | 50.03 | 49.27 | 47.84 | +0.474 |
+| M3ED `E1_b9_skip` | 38.649 | 28.61 | 48.25 | 50.76 | 49.92 | 48.14 | +1.216 |
+| DSEC `E1_b12_skip` | 60.601 | 56.62 | 61.77 | 63.26 | 57.74 | 51.73 | +0.598 |
+| DSEC `E1_b3_6_9_12_skip` | 61.828 | 57.63 | 63.21 | 65.05 | 58.33 | 53.60 | +2.049 |
+| M3ED `E1_b12_skip` | 38.522 | 27.85 | 48.50 | 50.89 | 49.87 | 48.27 | +0.589 |
+| M3ED `E1_b3_6_9_12_skip` | 39.855 | 29.68 | 49.08 | 51.99 | 50.22 | 48.41 | +1.400 |
+
+`E1_b3_6_9` は3段の直接接続対照、他の行はスキップ接続。全14ジョブの学習・Semanticと、スキップ12ジョブの履歴評価の完了を報告された。
+
+4段スキップ `E1_b3_6_9_12_skip` が両データセットの全体で最高。各活動群でも今回のスキップ6配置中で最高だった。既存12層後直接接続E1（§102）の60.482540／38.700944%との差は+1.345／+1.154ポイント。既存4段直接接続50.990／29.519%との差は+10.838／+10.336ポイント。M3EDではQ2のみ、4段スキップ49.08%が既存12層後E1の49.16%をわずかに下回る。
+
+| 4段スキップから比較対象を引く全体差 | DSEC (pt) | M3ED (pt) |
+| --- | ---: | ---: |
+| 対12層後スキップ | +1.227 | +1.333 |
+| 対3・6・9層後スキップ | +0.747 | +1.326 |
+| 対既存4段直接接続 | +10.838 | +10.336 |
+
+履歴保持効果は全スキップ条件・両データセットの全体で正、4段で最大（DSEC+2.049、M3ED+1.400）。毎窓リセット時の全体mIoUを表示値から計算すると、4段は59.779／38.455%、12層後だけは60.003／37.933%。4段と12層後だけの差は、リセット時には−0.224／+0.522ポイント、履歴効果の差は+1.451／+0.811ポイントで、連続推論時の+1.227／+1.333ポイントになる。DSECの4段の優位はリセット時には維持されず、履歴を使うことが構成間の順位に関わっている。異なる構成は別々に学習した重み・headを使うため、差分の分解を個別層の因果的寄与と解釈することはできない。
+
+このseed 0のSemanticでは、元特徴を残す接続にすると多段化で高い精度が得られた。αゼロ初期化や途中層での正規化位置も含む接続方式全体の比較であり、単一の機序の特定と複数seedでの再現性は未確認。低活動の特定物体の保持時間は今回の全体集計からは決まらない。関係損失比較やDepth・Detectionの新しいスキップモデルの成績は今回の表に含まれない。
+
+単独LSTMを3・6・9・12層後に置く4条件について、スキップありの全体mIoUの最高−最低はDSEC0.482、M3ED0.768ポイント、Q1では0.750／0.760ポイントだった。スキップなしの単独4条件（§102）の全体範囲9.265／7.738ポイントより小さい。全体の単独スキップ最良位置もDSEC6層後・M3ED9層後で一致しない。このseed 0・凍結最終h用linear Semantic headという設定では、接続方式を変えた後の配置による性能差は小さい。「浅い位置の時系列処理そのものが有害」とは一般化せず、元特徴の経路・正規化位置・αゼロ初期化を含む接続方式の影響を考慮する。複数seedがないため統計的な同等性や差の有意性は未判定。
+
+### 信号待ちの定性的な課題と次の回収（2026-12-06）
+
+ユーザーは「信号待ち時の精度は定性的に見ても良くない」と報告した。この発言では対象条件・seed・split・系列・時刻・出力パスは未指定。既存のUCity観察（§108・109）とは区別し、新しい4段スキップの定性検証が済んだとは扱わない。平均精度の改善と、信号待ちで必要な認識の達成度を分けて記録する。
+
+次は保存済み `outputs/stage2_final_skip_semantic_20261128/summary.json` の `semantic[dataset_condition].history` から、`E1_b12_skip` と `E1_b3_6_9_12_skip` のQ1連続mIoU・毎窓リセットmIoU・差を回収する。スキップなしの従来E1（M3ED Q1 29.109%）については、現行共通split・活動5分位での毎窓リセット結果をまだ確認できていない。旧10%活動画素率による低活動群やUCity開始時1回リセットを、現行Q1毎窓リセットの代わりに使わない。
+
+## 117. 12層後1個スキップと4段スキップのQ1履歴効果（2026-12-06）
+
+ユーザーがsig-gpu5の保存済み `outputs/stage2_final_skip_semantic_20261128/summary.json` から表示した4行を受領。§116と同じseed 0、Stage 1共通train DSEC35／M3ED3系列で99,999更新、凍結backboneと最終h用linear Semantic head。DSEC公式test3、M3ED公開val2（InternImage疑似ラベル・val-best head）を評価した。Q1はStage 1 trainで固定したイベント発生率p20境界以下の群。各条件内では同じ重み・head・入力を用い、連続推論と全LSTM h/cの毎窓リセットを比較する。1個側は `E1_b12_skip` であり、従来のスキップなしE1とは別条件。[受領値・条件・出力パス](evaluation_records/20261206_skip_q1_history_received.json)
+
+全行E1 Encoder＋LSTM（h蒸留）・Patchwise LSTM。単位はmIoU百分率、差はポイント。
+
+| dataset・条件ID・配置 | Q1 履歴保持 (%) | Q1 毎窓リセット (%) | 履歴保持 − リセット (pt) |
+| --- | ---: | ---: | ---: |
+| DSEC `E1_b12_skip` 12層後1個スキップ | 56.615 | 55.651 | +0.964 |
+| DSEC `E1_b3_6_9_12_skip` 4段スキップ | 57.633 | 55.046 | +2.586 |
+| M3ED `E1_b12_skip` 12層後1個スキップ | 27.845 | 26.815 | +1.030 |
+| M3ED `E1_b3_6_9_12_skip` 4段スキップ | 29.679 | 28.064 | +1.615 |
+
+4段−1個のQ1差は、DSECが履歴保持時+1.018、毎窓リセット時−0.605、履歴効果の差+1.622ポイント。M3EDは順に+1.834、+1.249、+0.585ポイント。表示値は各量が独立に小数第3位まで丸められている。DSEC4段の表示mIoU同士の差は2.587ポイントだが、サーバーで計算後に丸めた履歴差は2.586ポイントであり、後者を受領値として保持する。差分の分解にも最大約0.001ポイントの丸め差がある。
+
+DSECでは毎窓リセット時には4段が1個より低く、履歴保持で順位が逆転する。M3EDでは4段はリセット時にも+1.249ポイント高く、連続推論の優位+1.834ポイントを全て履歴効果の増大とは説明できない。両データセットで4段の履歴利用による利得は1個より大きいが、条件間は別々に学習した重み・headであり、パラメータ数や特定段の記憶だけに因果を割り当てない。
+
+M3ED4段のQ1は履歴保持で29.679%、毎窓リセット28.064%からの回復は1.615ポイント。自然な低活動での認識を大幅に回復した結果ではなく、ユーザーが指摘する信号待ち時の課題を解消したとは判断しない。毎窓リセットとの比較には短期的な統合やリセットによる分布変化も含まれる。何秒前の情報が使われたか、同じ物体を保持したか、信号待ちで機能したかは未測定。次の候補は4段スキップで低活動開始時に一度だけ状態をリセットし、同一物体の精度を経過秒数別に測ること。今回新規の学習・推論は実施していない。
+
+## 118. 最終層1個・4段スキップの学習済みα（2026-12-06）
+
+ユーザーがsig-gpu5の `outputs/stage2_final_skip_semantic_20261128/{dataset}_{condition}/history.json` の `evaluation.learned_skip_scales` を表示した値を受領。§116・117と同じE1 Encoder＋LSTM（h蒸留）・Patchwise LSTM、seed 0。Stage 1は共通train DSEC35／M3ED3系列で99,999更新し、出力先は `outputs/stage1_final_skip_full_20261128`。αはStage 1で学習した重みで、凍結Semantic評価中は変化しない。対応する下流splitはDSEC公式test3とM3ED公開val2。[受領値・条件・出力先](evaluation_records/20261206_skip_alpha_received.json)
+
+| 条件ID・配置 | 挿入位置 | DSEC α | M3ED α |
+| --- | ---: | ---: | ---: |
+| `E1_b12_skip` 12層後1個スキップ | 12層後 | −0.66966021 | −0.91535193 |
+| `E1_b3_6_9_12_skip` 4段スキップ | 3層後 | −0.53245300 | −0.54464602 |
+| `E1_b3_6_9_12_skip` 4段スキップ | 6層後 | −1.01868987 | −0.96362239 |
+| `E1_b3_6_9_12_skip` 4段スキップ | 9層後 | +1.33828747 | +1.49708533 |
+| `E1_b3_6_9_12_skip` 4段スキップ | 12層後 | −0.35726804 | −0.58202916 |
+
+αは各挿入位置に1個、初期値0の無制約な学習可能スカラーで、位置・チャネル・時刻で共有される。4段の符号は両データセットとも3・6・12層後が負、9層後が正。絶対値は9層後が最大で、最終層αの絶対値は1個構成より4段が小さい。ただし単一seedの観察で、層の一般的な役割や記憶能力の順位とは解釈しない。
+
+実際の残差は `α * u`、`u = W * h_internal + b` で、`W, b` は `PatchwiseLSTM.output_projection` の学習可能パラメータ。`(α, W, b)` と `(-α, -W, -b)` は推論時に同じ残差を作り、αと射影の間で非ゼロのスケールも交換できる。したがって負のαは「記憶の悪影響」や「忘却」を意味せず、αが1超でも異常ではない。αだけでは枝の実効強度・時系列寄与・保持時間を識別できない。この等価性は推論関数についてであり、学習過程やweight decayが不変という意味ではない。[出力射影](../event_state/models/temporal/lstm.py)・[残差の加算](../event_state/models/temporal/stages.py)
+
+次の診断候補は各層の加算直前の `||αu|| / ||x||` と `cos(x, αu)`、および特定層だけのh/cリセットによる同一headのQ1変化。前者は枝全体の強度・方向で、現在入力の変換と履歴の効果を分離しない。3・6・9層後の `x` は正規化前ViT token、12層後の `x` は正規化済み最終zであり、同じ名前の別テンソルを混ぜない。層ごとの状態介入と低活動開始時1回リセットによる保持時間の測定は未実施。生の重み・hashの再照合も今回行っていない。
+
+## 119. 現行4モデルのencoder-only z Semantic全8件の完了ログ（2026-12-07）
+
+ユーザーから12/07 05:01 JSTの7/8件進捗と、その後の最後のworker正常終了・`Completed 8 encoder-only Semantic jobs: /home/iASL/Arata_repo/EventState/outputs/stage2_encoder_only_semantic_20261206/summary.json` を受領。対象は `E1` E1 Encoder＋LSTM（h蒸留）・Patchwise LSTM、`E1_convlstm` E1 Encoder＋LSTM（h蒸留）・ConvLSTM、`E2` E2 Encoder＋LSTM（z+h蒸留）・Patchwise LSTM、`E1_b12_skip` E1 Encoder＋LSTM（h蒸留）・12層後1個スキップの4条件×DSEC・M3ED。全てseed 0、共通Stage 1の99,999更新重みを固定し、LSTMを実行せずencoder最終zだけで新しいlinear Semantic headを学習・評価した。今回Stage 1の追加学習は行っていない。
+
+Stage 1はDSEC共通train35／M3ED共通train3。重みの出力元はE1・E2が `outputs/stage1_joined_baseline_full_20261107`、ConvLSTMが `outputs/stage1_temporal_full_20261115`、12層後スキップが `outputs/stage1_final_skip_full_20261128`。DSEC Semanticは6 train／2 devで期間選択後8 trainへrefitし、公式test3系列を評価する。M3EDは3 train／公開val2、InternImage由来11クラス疑似ラベル、50 epochのval-best head。出力先は `outputs/stage2_encoder_only_semantic_20261206/`、各 `{dataset}_{condition}/verified.json` と親 `summary.json`。起動ログは `outputs/encoder_only_semantic_20261206.log`、今回dispatchは `logs/dispatch-93b1d37bee7c4fcf904824999566070f/`。
+
+| dataset・条件ID・条件名 | 読み出し | 全体mIoU (%) | 受領状況 |
+| --- | --- | ---: | --- |
+| M3ED `E1_b12_skip` E1 Encoder＋LSTM（h蒸留）・12層後1個スキップ | encoder-only z | 38.295 | 最後のworkerログの小数第3位までの表示値 |
+
+8件の終了は正常終了ログから確認した。現行ランチャーは全workerの正常終了と比較条件の最終照合後に完了印を作り、このメッセージを表示する。親 `_SUCCESS`・summary実体・hashをこちらから直接再確認したわけではない。残り7条件の値、全条件のQ1〜Q5、E0/z差と自条件h差は未受領で、次はsummaryから回収する。関係損失比較やmask学習の完了をこのログから推定しない。直前の05:09 JSTはETAであり、実際の完了時刻として記録しない。
+
+## 120. 現行4モデルのencoder-only z Semantic全体・活動5群（2026-12-07）
+
+ユーザーが§119のサーバーsummaryから表示したE0対照2件とz再評価8件の全数値を受領。seed 0、Stage 1重み・学習元、下流split・head学習条件・出力先は§119と同じ。Stage 1を追加学習せず、最終層後のLSTMを完全に迂回したz用の新規linear headを各条件で学習した。DSECは公式test3、M3EDはInternImage疑似ラベルによる公開val2。出力は `outputs/stage2_encoder_only_semantic_20261206/summary.json`、各 `{dataset}_{condition}/verified.json`。[全受領値・差分・条件・出力先](evaluation_records/20261207_encoder_only_semantic_received.json)。mIoUと差分は独立に小数第3位まで丸められているため、表示値同士の引き算と最大約0.001ポイントずれる。生JSON・重み・headの再hashは今回実施していない。
+
+全行の推論はencoder-only z。条件名は `E0` E0 Encoder（z蒸留）、`E1` E1 Encoder＋LSTM（h蒸留）・Patchwise LSTM、`E1_convlstm` E1 Encoder＋LSTM（h蒸留）・ConvLSTM、`E2` E2 Encoder＋LSTM（z+h蒸留）・Patchwise LSTM、`E1_b12_skip` E1 Encoder＋LSTM（h蒸留）・12層後1個スキップ。
+
+| dataset・条件ID | 全体 mIoU (%) | Q1 | Q2 | Q3 | Q4 | Q5 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| DSEC `E0` | 59.725 | 55.250 | 61.080 | 62.614 | 56.742 | 51.439 |
+| DSEC `E1` | 59.309 | 54.618 | 60.501 | 62.243 | 56.867 | 51.946 |
+| DSEC `E1_convlstm` | 59.416 | 54.841 | 60.668 | 62.180 | 56.997 | 51.921 |
+| DSEC `E2` | 59.798 | 55.296 | 61.040 | 62.784 | 56.866 | 52.131 |
+| DSEC `E1_b12_skip` | 59.748 | 55.169 | 61.085 | 62.776 | 56.997 | 51.589 |
+| M3ED `E0` | 36.720 | 25.401 | 46.965 | 50.492 | 49.463 | 47.505 |
+| M3ED `E1` | 38.315 | 28.404 | 47.807 | 50.569 | 49.571 | 47.715 |
+| M3ED `E1_convlstm` | 38.818 | 28.359 | 48.038 | 50.575 | 49.439 | 47.760 |
+| M3ED `E2` | 37.844 | 27.472 | 47.551 | 50.458 | 49.456 | 47.476 |
+| M3ED `E1_b12_skip` | 38.295 | 27.995 | 47.752 | 50.331 | 49.481 | 48.040 |
+
+差分は受領値を保持。以下の「h−z」は受領した「z−自条件h」の符号だけを反転したもの。正なら連続履歴を使うh用headの精度が高い。
+
+| dataset・条件ID | z−E0 全体 (pt) | z−E0 Q1 (pt) | h−z 全体 (pt) | h−z Q1 (pt) |
+| --- | ---: | ---: | ---: | ---: |
+| DSEC `E1` | -0.417 | -0.632 | +1.174 | +1.635 |
+| DSEC `E1_convlstm` | -0.309 | -0.409 | +1.178 | +1.803 |
+| DSEC `E2` | +0.073 | +0.046 | +0.321 | +0.633 |
+| DSEC `E1_b12_skip` | +0.023 | -0.081 | +0.853 | +1.447 |
+| M3ED `E1` | +1.595 | +3.003 | +0.386 | +0.706 |
+| M3ED `E1_convlstm` | +2.098 | +2.958 | -0.217 | -0.382 |
+| M3ED `E2` | +1.124 | +2.070 | -0.556 | -0.114 |
+| M3ED `E1_b12_skip` | +1.575 | +2.593 | +0.227 | -0.150 |
+
+Q1のz/h比較（12/07整理）。「z−E0/z」は訓練方式を変えたときのencoder出力差、「h−z」は同じStage 1モデルで各特徴専用headを使う読み出し差。前者はh生成だけ、後者は過去状態だけの因果効果には分解されていない。hの絶対値は保存済みh評価から読み、丸めたzと差から逆算しない。
+
+| dataset・条件ID | Q1 z (%) | Q1 h (%) | z−E0/z (pt) | h−z (pt) |
+| --- | ---: | ---: | ---: | ---: |
+| DSEC `E1` | 54.618 | 56.253 | -0.632 | +1.635 |
+| DSEC `E1_convlstm` | 54.841 | 56.644 | -0.409 | +1.803 |
+| DSEC `E2` | 55.296 | 55.929 | +0.046 | +0.633 |
+| DSEC `E1_b12_skip` | 55.169 | 56.615 | -0.081 | +1.447 |
+| M3ED `E1` | 28.404 | 29.109 | +3.003 | +0.706 |
+| M3ED `E1_convlstm` | 28.359 | 27.977 | +2.958 | -0.382 |
+| M3ED `E2` | 27.472 | 27.357 | +2.070 | -0.114 |
+| M3ED `E1_b12_skip` | 27.995 | 27.845 | +2.593 | -0.150 |
+
+観測: M3EDは全4条件でzだけでもE0より全体+1.124〜+2.098、Q1+2.070〜+3.003ポイント。E1 PatchwiseのQ1はE0/z25.401%に対してE1/z28.404%、既存E1/h約29.109%で、E0からの改善の大きな部分が推論時に履歴を使わないzにも残る。M3ED ConvLSTMのzは全体38.818%で今回のz4条件中最高、同モデルhより+0.217ポイント。M3EDではhがzを全体・Q1で一律に上回るわけではない。一方DSECのzは全体でE0比−0.417〜+0.073、Q1で−0.632〜+0.046ポイントにとどまり、全4条件でh用headがz用headより全体・Q1とも高い。
+
+解釈: M3EDでは「訓練時に時間モデルを介してencoderを学習し、推論ではzだけを使う」方式の実用候補としての価値が見える。ただしh蒸留からencoderへ戻る勾配、最適化、蒸留対象の変更などを個別に分離した証拠ではなく、「予測不能な教師損失が解消したから」と原因を断定しない。zには実行時の過去状態がなく、Q1の改善を同一物体の長期保持の証拠にしない。h−zも別々に学習したhead・特徴変換の比較であり、同一headでの連続−状態reset差とは異なる。単一seedで小差の有意性は未確認。DSECとM3EDの違いがあるため、一方だけでLSTM推論が不要・有効と一般化しない。
+
+コード監査: 現行 `tools/run_stage1_common.py` はE0/E1ともmixed＋joined、同seed・更新数・train・初期encoder・正規化・AdamWレシピ・入力窓数を設定している。Random/Streamの抽出ロジックにも条件別の分岐はなく、sampling差を交絡として断定しない。一方、E0のz射影とE1のh射影、追加LSTM容量、encoderへの勾配経路、StreamのBPTT、全体gradient clippingの対象は変わる。これらをまとめた訓練方式の比較であり、時間依存の利用だけを分離するには同じ時間モデルを学習中に毎窓resetする等の追加対照が必要。今回は設定コードの確認で、全実checkpointの再hash・再照合を追加実施したものではない。
+
+次候補はM3ED E0/z・E1/z・E1/hの同一自然低活動区間の出力を並べ、train時に得た表現改善と実行時の履歴保持を区別すること。長期保持の主張には同じモデル・headで低活動開始時1回resetの比較と同一物体の経過時間別精度が必要。今回その動画生成や追加学習は実施していない。
+
+## 121. M3EDの観測後mask × Cross比較が全工程終了（2026-12-08受領）
+
+ユーザーから前夜の実行終盤ログを受領。`Completed 8 memory-study Semantic jobs: /home/iASL/Arata_repo/EventState/outputs/stage2_memory_ablation_semantic_20261207/summary.json` と `Completed mask/Cross study` の両方が表示された。最終workerは `m3ed_E1_b12_skip_mem_mask_cross_h`、GPU 1、dispatchは `logs/dispatch-62ecaad479bd47579e8a28344f164860/`。直前の21:50 JSTは全体ETA、21:42 JSTも区間ETAであり、実際の完了時刻として確定しない。
+
+対象は全行E1 Encoder＋LSTM（h蒸留）・Patchwise LSTM・12層後1個スキップ、seed 0。条件IDは `E1_b12_skip_mem_base`（通常）、`E1_b12_skip_mem_mask`（観測後mask）、`E1_b12_skip_mem_cross`（Cross）、`E1_b12_skip_mem_mask_cross`（両方）。元の共通Stage 1 M3ED train3・99,999更新重み `outputs/stage1_final_skip_full_20261128/m3ed_E1_b12_skip_w1/checkpoints/step_00099999.pt` を同じ初期化元としてmodel-onlyで読み、optimizer/scheduler/状態を新規にして各10,000更新を追加する。各99更新のsmokeも同じ元重みから独立に行う。[実行条件](memory_ablation.md)
+
+Stage 1出力は `outputs/stage1_memory_ablation_smoke_20261207/` と `outputs/stage1_memory_ablation_full_20261207/`。Semanticはbackbone凍結・各特徴専用linear CE・3 train／公開val2、InternImage由来11クラス疑似ラベル、50 epochのval-best head。各モデルのz/h計8件を学習・評価し、各h headは同じbackbone/headで毎窓resetも評価する。zはLSTMを実行しないencoder-only読み出し。全体・活動量Q1〜Q5を同じ対象で評価する。
+
+| dataset・条件ID・条件名 | 読み出し | 全体mIoU (%) | 受領範囲 |
+| --- | --- | ---: | --- |
+| M3ED `E1_b12_skip_mem_mask_cross` E1 Encoder＋LSTM（h蒸留）・12層後スキップ・観測後mask＋Cross | h・履歴保持 | 38.104 | 最終workerの小数第3位までのログ表示 |
+
+出力は `outputs/stage2_memory_ablation_semantic_20261207/summary.json`、各 `{dataset}_{condition}_{feature}/verified.json`、親pipelineは `outputs/memory_ablation_20261207/`、起動ログは `outputs/memory_ablation_20261207.log`。コード上、全smoke・追加Stage 1の正常終了と照合、その後の全h/z worker・h毎窓reset・最終比較照合を経て親の完了印を作り、最後の全工程完了メッセージを表示する。この正常終了ログからM3ED既定比較の完了を確認した。こちらから親 `_SUCCESS` やraw JSON/重み/hashを直接再取得したわけではない。
+
+残り7件の全体mIoU、全条件のQ1〜Q5、通常対照との差・h−z・履歴保持−毎窓resetは未受領。38.104%を追加学習なしの旧h精度とだけ比較してmask/Crossの効果を断定せず、同じ追加学習予算の通常対照と比較する。DSEC別tagの追加run、旧Intra/Cross全4損失比較、自然低活動開始時1回reset・同一物体の保持時間評価は今回の完了ログの対象外。
+
+## 122. M3ED観測後mask × Crossの全体・活動5群・z/h・履歴結果（2026-12-08）
+
+ユーザーが§121のサーバーsummaryから表示した全4条件×5指標×6群を受領。seed 0、M3ED共通Stage 1 train3、同じ最終12層後スキップE1の99,999更新重みから各10,000更新を追加。各99更新smokeも通過済みの全工程終了ログを前節で確認。全行E1 Encoder＋LSTM（h蒸留）・Patchwise LSTM・12層後1個スキップ、基本cosine1＋正規化MSE1、Intra0、Cross有効時係数4。観測後maskはclip確率0.5・空間25%目標・prefix11窓→欠測4窓→回復1窓、学生だけに適用し、教師と全token基本損失重みは固定した。optimizer/scheduler/状態は全条件で新規開始。
+
+下流は各backbone凍結・z/h専用linear CE head、seed0、3 train／公開val2（Rittenhouse・UCity、InternImage 11クラス疑似ラベル）、50 epochのval-best。zはencoder-only、hは履歴保持。同じh用head/backboneで毎窓resetも評価した。出力は `outputs/stage2_memory_ablation_semantic_20261207/summary.json` と各 `m3ed_{condition}_{feature}/verified.json`、Stage 1は `outputs/stage1_memory_ablation_full_20261207/`。主対照は同じ追加学習予算の `E1_b12_skip_mem_base` であり、追加学習前の旧h値を主対照にしない。[全受領値・条件・差分](evaluation_records/20261208_memory_ablation_semantic_received.json)。raw JSON・重み・head・支持数hashはこちらから直接再取得していない。
+
+以下のmIoUは%、差はpt。受領値はいずれも小数第3位まで独立に丸められており、表示値の差と保存済み差分が約0.001ptずれる場合がある。条件IDの接頭辞は全て `E1_b12_skip_mem_`。
+
+| 条件ID・条件名 | 指標 | 全体 | Q1 | Q2 | Q3 | Q4 | Q5 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `E1_b12_skip_mem_base` 通常対照 | z (%) | 38.248 | 28.027 | 47.648 | 50.272 | 49.378 | 47.876 |
+| `E1_b12_skip_mem_base` 通常対照 | h 履歴保持 (%) | 38.563 | 27.879 | 48.572 | 50.960 | 49.938 | 48.270 |
+| `E1_b12_skip_mem_base` 通常対照 | h 毎窓reset (%) | 38.009 | 27.001 | 48.136 | 50.876 | 50.065 | 48.449 |
+| `E1_b12_skip_mem_base` 通常対照 | 保持−reset (pt) | 0.554 | 0.878 | 0.436 | 0.085 | -0.127 | -0.179 |
+| `E1_b12_skip_mem_base` 通常対照 | h−z (pt) | 0.315 | -0.148 | 0.924 | 0.689 | 0.560 | 0.394 |
+| `E1_b12_skip_mem_mask` 観測後maskのみ | z (%) | 38.032 | 27.314 | 47.578 | 50.268 | 49.393 | 47.990 |
+| `E1_b12_skip_mem_mask` 観測後maskのみ | h 履歴保持 (%) | 38.106 | 27.215 | 48.338 | 50.887 | 49.826 | 48.208 |
+| `E1_b12_skip_mem_mask` 観測後maskのみ | h 毎窓reset (%) | 37.661 | 26.090 | 47.980 | 50.775 | 49.930 | 48.381 |
+| `E1_b12_skip_mem_mask` 観測後maskのみ | 保持−reset (pt) | 0.444 | 1.125 | 0.358 | 0.112 | -0.104 | -0.174 |
+| `E1_b12_skip_mem_mask` 観測後maskのみ | h−z (pt) | 0.073 | -0.099 | 0.761 | 0.619 | 0.434 | 0.218 |
+| `E1_b12_skip_mem_cross` Crossのみ | z (%) | 38.269 | 28.050 | 47.655 | 50.274 | 49.390 | 47.890 |
+| `E1_b12_skip_mem_cross` Crossのみ | h 履歴保持 (%) | 38.575 | 27.910 | 48.567 | 50.943 | 49.928 | 48.276 |
+| `E1_b12_skip_mem_cross` Crossのみ | h 毎窓reset (%) | 38.067 | 27.061 | 48.186 | 50.941 | 50.142 | 48.516 |
+| `E1_b12_skip_mem_cross` Crossのみ | 保持−reset (pt) | 0.509 | 0.849 | 0.381 | 0.002 | -0.214 | -0.240 |
+| `E1_b12_skip_mem_cross` Crossのみ | h−z (pt) | 0.307 | -0.140 | 0.912 | 0.669 | 0.538 | 0.386 |
+| `E1_b12_skip_mem_mask_cross` 観測後mask＋Cross | z (%) | 38.042 | 27.330 | 47.584 | 50.270 | 49.400 | 48.000 |
+| `E1_b12_skip_mem_mask_cross` 観測後mask＋Cross | h 履歴保持 (%) | 38.104 | 27.219 | 48.321 | 50.873 | 49.819 | 48.214 |
+| `E1_b12_skip_mem_mask_cross` 観測後mask＋Cross | h 毎窓reset (%) | 37.730 | 26.163 | 48.034 | 50.839 | 50.001 | 48.446 |
+| `E1_b12_skip_mem_mask_cross` 観測後mask＋Cross | 保持−reset (pt) | 0.374 | 1.056 | 0.287 | 0.034 | -0.182 | -0.232 |
+| `E1_b12_skip_mem_mask_cross` 観測後mask＋Cross | h−z (pt) | 0.062 | -0.111 | 0.737 | 0.603 | 0.419 | 0.214 |
+
+通常対照との差（表示値から計算）:
+
+| 条件ID・条件名 | z 全体Δ (pt) | z Q1Δ | h 全体Δ | h Q1Δ | reset Q1Δ | 履歴差 Q1Δ |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `E1_b12_skip_mem_mask` 観測後maskのみ | -0.216 | -0.713 | -0.457 | -0.664 | -0.911 | +0.247 |
+| `E1_b12_skip_mem_cross` Crossのみ | +0.021 | +0.023 | +0.012 | +0.031 | +0.060 | -0.029 |
+| `E1_b12_skip_mem_mask_cross` 観測後mask＋Cross | -0.206 | -0.697 | -0.459 | -0.660 | -0.838 | +0.178 |
+
+観測: maskはh全体−0.457pt・Q1−0.664ptで、hの全5活動群も通常対照より低い。両方もh全体−0.459pt・Q1−0.660pt。Crossのみはh全体+0.012pt・Q1+0.031ptの小差で、同seedの順位以外の改善根拠は得られていない。Crossをmaskへ加えたh全体差は−0.002pt、Q1差は+0.004ptで、今回Crossがmaskの低下を回復したとは判断しない。
+
+maskのQ1は履歴保持27.879→27.215%（−0.664pt）、毎窓reset27.001→26.090%（−0.911pt）。保持−reset差は0.878→1.125pt（+0.247pt）へ広がったが、両方の精度が下がりreset側の低下が大きかったための拡大である。これを記憶能力や認識回復の改善とは呼ばない。全4条件でQ1のhはz未満、Q4/Q5の履歴保持−resetは負。状態の過去依存はあるが、全活動域で有益な読み出しとは限らない。古い状態の残留・過平滑化・位置ずれは未検証の原因仮説。
+
+zもmaskで全体−0.216pt・Q1−0.713pt、両方で全体−0.206pt・Q1−0.697ptなので、低下をhの読み出しだけへ限定しない。この設定でのmask／Cross採用を支持する精度向上は未確認。結論は同初期重みから追加10,000更新・今回の観測後mask・Cross4・seed0・M3ED疑似ラベル公開valに限定し、mask一般・TESPEC型tube・関係損失一般を否定しない。
+
+次は新しい学習条件を直ちに増やさず、4条件のStage 1基本h損失・教師cosine・有限勾配・Cross/base勾配比・mask実適用率と適格率を回収する。その後、通常対照とmaskのみで同じ自然低活動区間のz／h保持／同一h-headで開始時1回resetを比較し、同一物体の経過秒数・移動・退出後偽残存を確認する候補。今回、追加学習・動画生成・状態介入の新規実行は行っていない。
+
+## 123. M3ED mask × CrossのStage 1 loss・教師cosine・勾配比・実mask率（2026-12-08）
+
+ユーザーが4条件の保存済みStage 1ログをstdlibで集計した値を受領。条件・seed0・split・元99,999更新から各10,000更新の継続学習・教師・下流出力との対応は§121–122と同じ。全行E1 Encoder＋LSTM（h蒸留）・Patchwise LSTM・12層後1個スキップ、M3ED共通train3。lossと教師cosineは本学習の直近1,000更新内（steps 9001–10000）の50記録点平均、mask率は本学習全501記録点平均。勾配診断はsmoke99更新・99記録点だけであり、本学習後半の比ではない。最初の通常対照の見出しは貼付から欠けているが、full/smoke両ログ名が `mem_base` を明示している。[全受領値・ログパス・集計範囲](evaluation_records/20261208_memory_ablation_training_diagnostics_received.json)
+
+本学習ログrootは `outputs/stage1_memory_ablation_full_20261207/logs/dispatch-082f2a79c2f64d788a5547a569485f18/`、smokeは `outputs/stage1_memory_ablation_smoke_20261207/logs/dispatch-320d39fb92734de3ad7608ccdf14d277/`。各ファイル名は `m3ed_{condition}_w1.log`。生ログとhashはこちらから再取得していない。以下の勾配比は同stepの射影後h予測特徴に対するnorm比を計算してからmedian/p95を取った値。パラメータ勾配比や方向一致の指標ではない。
+
+| 条件ID・条件名 | total loss | 基本h loss | Cross生loss | 係数込みCross loss | 射影後h–教師cosine |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `E1_b12_skip_mem_base` 通常対照 | 0.0608278 | 0.0608278 | 0 | 0 | 0.979724 |
+| `E1_b12_skip_mem_mask` 観測後maskのみ | 0.0633649 | 0.0633649 | 0 | 0 | 0.978879 |
+| `E1_b12_skip_mem_cross` Crossのみ | 0.0619427 | 0.0609235 | 0.000254824 | 0.00101929 | 0.979693 |
+| `E1_b12_skip_mem_mask_cross` 観測後mask＋Cross | 0.064546 | 0.0634584 | 0.000271917 | 0.00108767 | 0.978846 |
+
+smokeでのCross/base勾配norm比（無次元、係数込みはCross係数4を適用）:
+
+| 条件ID・条件名 | 生Cross median | 生Cross p95 | 係数込み median | 係数込み p95 | 有効記録 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `E1_b12_skip_mem_base` 通常対照 | 0 | 0 | 0 | 0 | 99/99 |
+| `E1_b12_skip_mem_mask` 観測後maskのみ | 0 | 0 | 0 | 0 | 99/99 |
+| `E1_b12_skip_mem_cross` Crossのみ | 0.018332 | 0.0205009 | 0.0733297 | 0.0820046 | 99/99 |
+| `E1_b12_skip_mem_mask_cross` 観測後mask＋Cross | 0.0190155 | 0.0225365 | 0.0760607 | 0.090146 | 99/99 |
+
+maskとmask＋Crossの実mask率は受領した全表示値が一致した。以下は記録点平均であり、全10,000更新の厳密平均ではない。
+
+| 条件ID・条件名 | 適用clip (%) | 空間選択・全clip平均 (%) | prefix適格patch (%) | 全時空間欠測 (%) |
+| --- | ---: | ---: | ---: | ---: |
+| `E1_b12_skip_mem_base` 通常対照 | NA（無効） | NA（無効） | NA（無効） | NA（無効） |
+| `E1_b12_skip_mem_mask` 観測後maskのみ | 50.2994 | 12.509 | 88.2945 | 3.12724 |
+| `E1_b12_skip_mem_cross` Crossのみ | NA（無効） | NA（無効） | NA（無効） | NA（無効） |
+| `E1_b12_skip_mem_mask_cross` 観測後mask＋Cross | 50.2994 | 12.509 | 88.2945 | 3.12724 |
+
+観測: 適用clip約50.30%、全clip平均の空間選択12.509%、適用clip内の換算約24.87%、全時空間欠測3.12724%は、設定の確率0.5・空間25%・4/16窓と整合する。prefix適格率88.2945%は平均的に広い領域が候補だったことを示す。集計値からはmask未適用や候補枯渇の強い兆候はないが、同じ物体を過去に観測したことやmask座標の妥当性まで保証しない。
+
+Crossはsmokeで非ゼロ勾配を出している。係数込み中央値は基本勾配の7.33297%／7.60607%、p95は8.20046%／9.0146%。本学習のCross加重lossは基本lossの約1.673%／1.714%。この射影特徴・初期99更新の範囲で基本勾配を圧倒した所見ではない。ただし方向・パラメータ空間・本学習後半は未測定で、「Crossが弱すぎる」「係数を何倍にすれば改善する」とまでは言えない。
+
+基本lossはmaskで通常比約+4.17%、Crossのみで約+0.16%、両方で約+4.32%。mask学習時は入力自体が難しくなっているため、この差を通常入力での表現劣化の独立証拠にしない。今回の基本損失はcosine1＋正規化ベクトルの二乗L2和MSE1であり、非零normのtokenでは概ね `Lbase=3*(1-cosine)`。loss増加とcosine低下はほぼ同じ統計の表現で、独立な二つの証拠として数えない。全token・projector込みのcosine約0.98は、低活動の同一物体認識やhのlinear可読性が十分であることも保証しない。
+
+§122の下流結果と合わせ、今回のmask／Crossの設定が通常対照より認識を改善した根拠はない。次の提案は、追加学習の前に共通train内の同じ短い固定clipを全4モデルでmask無効・同じ履歴初期化条件で診断し、射影後hの現在教師整合を比べること。必要なら同じclip・同じmaskを用いる対評価とprefix／欠測patch／その他の分解を追加する。その後、通常とmaskの自然低活動の同一物体をz/h保持/開始時1回resetで比較する。新しい係数sweepやmask条件追加、GPU推論は今回実行していない。
+
+## 124. M3ED系列長・勾配範囲3条件の全工程終了ログ（2026-12-09）
+
+ユーザーから `Completed 6 sequence-length Semantic heads (2 reused)` と `Completed sequence-length study` を受領。数値はまだ受領していない。[終了ログと条件の記録](evaluation_records/20261209_sequence_length_completion_received.json)。実装は `d0c1711`、[実行条件](sequence_length_study.md)。全行E1 Encoder＋LSTM（h蒸留）・Patchwise LSTM・12層後1個スキップ、seed0、mask/Crossなし。
+
+| 条件ID・条件名 | seq len | Random＋Stream | 勾配切断 |
+| --- | ---: | ---: | --- |
+| `E1_b12_skip_seq16` 通常対照 | 16 | 2＋2 | clip境界 |
+| `E1_b12_skip_seq32_d16` 32窓・勾配16窓 | 32 | 1＋1 | 16窓ごと |
+| `E1_b12_skip_seq32` 32窓・勾配32窓 | 32 | 1＋1 | clip境界 |
+
+Stage 1はM3ED共通train3、同じ元99,999更新checkpointからmodel-only初期化、optimizer/scheduler/状態は新規、各99更新smokeと独立した追加10,000成功更新。64窓/optimizer試行で、AMP skip時の実入力数はtraining_summaryから別途確認する。Semanticはbackbone凍結・z/h専用linear head、3 train／公開val2、InternImage由来11クラス疑似ラベル。既存T16対照のh/z2件を再利用し、新規4headを含む計6件と、各hの同一head毎窓resetを正常終了したことをログから確認した。親終了メッセージはsmoke/fullの成功印、下流の全成果物・reset・比較の最終照合を経た後に出力される。
+
+集計は `/home/iASL/Arata_repo/EventState/outputs/stage2_sequence_length_semantic_20261208/summary.json`。Stage 1出力は `outputs/stage1_sequence_length_smoke_20261208/` と `outputs/stage1_sequence_length_full_20261208/`、親は `outputs/sequence_length_20261208/`。こちらからraw JSON・hash・完了印を直接再取得したわけではない。
+
+次は全体・Q1〜Q5のz/h/reset/h−z・履歴保持−resetを回収し、同じ32窓の `seq32` 対 `seq32_d16` を中心に勾配範囲の効果を調べる。全体の終了を精度改善の証拠とは扱わない。自然低活動開始時1回reset、同一物体の経過時間別評価は今回の実施範囲外。
+
+## 125. M3ED系列長・勾配範囲3条件の全体・活動5群・z/h・履歴結果（2026-12-09）
+
+ユーザーが§124のsummaryから表示した3条件×5指標×6群の90値と、T32の勾配32窓−勾配16窓のh差6群を受領。[全受領値・独立丸め・派生差](evaluation_records/20261209_sequence_length_semantic_received.json)。全行E1 Encoder＋LSTM（h蒸留）・Patchwise LSTM・12層後1個スキップ、seed0、M3ED共通Stage 1 train3、元99,999更新重みから各追加10,000成功更新、mask/Crossなし。予定64窓/optimizer試行。実optimizer_attempts/skips/input_frames_seen・Stage 1終盤loss・実VRAM/時間は今回未受領。
+
+下流はbackbone凍結・z/h専用linear CE head・50epoch val-best、M3ED 3 train／公開val2（Rittenhouse/UCity）、InternImage由来11クラス疑似ラベル。保持/resetは同じh head、z/hはそれぞれ専用headであり、二つの差は同じ介入ではない。`seq16` 通常対照（T16/R2+S2）、`seq32_d16` 32窓・勾配16窓（T32/R1+S1）、`seq32` 32窓・勾配32窓（T32/R1+S1）。再利用したT16の30値は、前回mem_baseの対応30値と完全一致した。
+
+| 条件ID | 指標 | 全体 | Q1 | Q2 | Q3 | Q4 | Q5 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `E1_b12_skip_seq16` | z (%) | 38.248 | 28.027 | 47.648 | 50.272 | 49.378 | 47.876 |
+| `E1_b12_skip_seq16` | h保持 (%) | 38.563 | 27.879 | 48.572 | 50.960 | 49.938 | 48.270 |
+| `E1_b12_skip_seq16` | h毎窓reset (%) | 38.009 | 27.001 | 48.136 | 50.876 | 50.065 | 48.449 |
+| `E1_b12_skip_seq16` | 保持−reset (pt) | 0.554 | 0.878 | 0.436 | 0.085 | -0.127 | -0.179 |
+| `E1_b12_skip_seq16` | h−z (pt) | 0.315 | -0.148 | 0.924 | 0.689 | 0.560 | 0.394 |
+| `E1_b12_skip_seq32_d16` | z (%) | 38.283 | 28.056 | 47.654 | 50.240 | 49.356 | 47.882 |
+| `E1_b12_skip_seq32_d16` | h保持 (%) | 38.595 | 27.938 | 48.589 | 50.923 | 49.913 | 48.255 |
+| `E1_b12_skip_seq32_d16` | h毎窓reset (%) | 37.991 | 27.017 | 48.057 | 50.695 | 49.883 | 48.304 |
+| `E1_b12_skip_seq32_d16` | 保持−reset (pt) | 0.604 | 0.922 | 0.532 | 0.228 | 0.030 | -0.049 |
+| `E1_b12_skip_seq32_d16` | h−z (pt) | 0.312 | -0.118 | 0.935 | 0.683 | 0.557 | 0.372 |
+| `E1_b12_skip_seq32` | z (%) | 38.329 | 28.096 | 47.661 | 50.251 | 49.362 | 47.881 |
+| `E1_b12_skip_seq32` | h保持 (%) | 38.641 | 27.999 | 48.575 | 50.925 | 49.906 | 48.244 |
+| `E1_b12_skip_seq32` | h毎窓reset (%) | 38.027 | 27.058 | 48.056 | 50.701 | 49.882 | 48.302 |
+| `E1_b12_skip_seq32` | 保持−reset (pt) | 0.613 | 0.941 | 0.518 | 0.224 | 0.024 | -0.058 |
+| `E1_b12_skip_seq32` | h−z (pt) | 0.311 | -0.096 | 0.914 | 0.673 | 0.544 | 0.363 |
+
+同じ32窓の勾配32窓−勾配16窓について、提供されたh差は全体+0.046／Q1+0.061／Q2−0.014／Q3+0.002／Q4−0.007／Q5−0.010pt。Q5は表示済みhを減算すると−0.011ptだが、未丸め値からの差と各スコアは独立に丸められているため、提供差−0.010ptを保持する。その他の±0.001ptのずれも同様に扱い、差の表示を計算値で上書きしない。
+
+観測：T32同士のz差も全体+0.046／Q1+0.040pt。報告されたh−zの差は全体0.312→0.311（−0.001pt）、Q1−0.118→−0.096（+0.022pt）。同一h-headの履歴差は全体0.604→0.613（+0.009pt）、Q1 0.922→0.941（+0.019pt）にとどまる。Q1は全3条件でh<z。T16→T32 fullではh全体+0.078／Q1+0.120pt、z全体+0.081／Q1+0.069ptで、全体の改善はh特有の増加ではない。mask実験とは違い保持側の絶対精度も小さく上がっており、reset側を落としただけの差拡大ではない。
+
+解釈：この単seed・既存重みから追加1万更新・16→32窓の範囲では、勾配範囲を延ばすだけで自然低活動の認識が大きく改善する根拠は得られなかった。統計検定をしていないため「有意差なし」とは記載しない。zの増分と同程度だからといって改善原因をencoderだけへ確定せず、別head選択・小差・AMP skipによる実予算差未確認を残す。同一head reset差は履歴依存性の証拠だがcold startの分布差も含み、何秒同一物体を保持したかの直接証拠ではない。状態値は元からStream clip間で継承しており、今回記憶可能時間が16→32窓へ倍増したという意味でもない。40ms窓なら32窓約1.28秒で、他系列はtimestampで確認し、数十秒のBPTT一般まで否定しない。
+
+次の提案は、seq64/128の大規模sweepより、T16とT32 fullの2モデルで同じ自然低活動の同一物体についてz/h保持/開始時1回resetと経過時間別認識を比較し、保持・更新・読み出しのどこで崩れるかを絞ること。その後必要なら、保持更新則や読み出し、または等予算を再設計した1段階の長さ延長を比較する。未実装・未起動。
+
+出力は `outputs/stage2_sequence_length_semantic_20261208/summary.json`、Stage 1は `outputs/stage1_sequence_length_full_20261208/`。raw JSON/重み/hashは直接再取得せず、受領した表示値を正本記録へ保存した。自然低活動開始時1回reset・物体追跡は今回の評価範囲外。
+
+## 126. T16／T32自然低活動レビュー：前方車の出力保持が崩れる（2026-12-09受領）
+
+ユーザーから `/Users/at/Downloads/sequence_retention_review_20261209/` を受領。サーバー出力は `/home/iASL/Arata_repo/EventState/outputs/sequence_retention_review_20261209/`、完了記録2026-12-09 10:26:54 JST。seed0、`E1_b12_skip_seq16`／`E1_b12_skip_seq32`、共通E1 Encoder＋LSTM（h蒸留）・Patchwise LSTM・12層後1個スキップ。M3ED共通train3で学習した既存checkpoint・z/h専用headを再利用し、公開val2内の既知2区間を再推論した。新規学習は0。参照はInternImage由来11クラス疑似ラベルで、instance GTではない。
+
+親と両run完了印、MP4/CSV/metrics JSON/HDF5計8ファイルのSHA-256、plan、native動画PTS・CSV時計をローカルで照合。Rittenhouse1,001＋UCity1,516＝2,517入力、全入力にRGBと疑似GTがある。表示前にも系列先頭から6,268／6,313入力の状態更新を行ったreceipt。reset前126入力は各系列のkeep/reset予測指標が完全一致し、介入はQ1最初の入力前に各1回だけ。原checkpoint/head本体は転送対象外で、重みSHAは保存receipt間照合まで。
+
+前回未回収だった実学習予算は受領plan内training receiptにあり、両条件とも成功10,000更新、optimizer試行10,001、AMP skip1、実入力640,064窓、world_size1で一致する。[受領plan](evaluation_records/20261209_sequence_retention_plan_received.json)。
+
+以下は対象低活動区間だけの車IoU（%）。Rittenhouseはsource255.84–285.88秒・751入力、UCity257.56–308.20秒・1,266入力。開始前／終了後の別Q1を混ぜず、窓終端 `onset < timestamp <= end` で集計。全画面の混同行列合算から再計算し、保存指標と1e-12未満で一致。
+
+| 系列 | 条件ID・条件名（全行E1 Encoder＋LSTM、h蒸留、12層後スキップ） | z | h保持 | 開始1回reset | 保持−reset (pt) |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Rittenhouse | `E1_b12_skip_seq16` T16 | 37.905 | 37.935 | 37.618 | +0.316 |
+| Rittenhouse | `E1_b12_skip_seq32` T32 | 39.114 | 39.014 | 38.650 | +0.364 |
+| UCity | `E1_b12_skip_seq16` T16 | 25.766 | 25.503 | 25.507 | −0.004 |
+| UCity | `E1_b12_skip_seq32` T32 | 26.374 | 26.059 | 26.061 | −0.002 |
+
+UCityのh保持車IoUは開始0–1秒のT16 80.133／T32 80.112%から、5–10秒13.942／14.276%、10–20秒16.316／16.566%へ低下。5–10秒のT32は車recall20.411%、車GTの53.010%を道路へ分類する。source277.56秒（動画25秒、開始後20秒）のRGBには前方車が見え、参照も車だが、全6予測の車体大部分は道路。T16→T32の区間全体車IoU差はRittenhouse h+1.079／z+1.209pt、UCity h+0.555／z+0.608ptで、記憶特有の増加とはいえない。
+
+さらに動画を見た後に選んだposthoc固定ROI `[330,390)×[245,305)`（元画像640×352上、車体内部60×60）を整数予測HDF5から再集計。7配列の抽出形状・byte数を照合。開始後 `(5,40]`秒の875入力×3,600＝3,150,000画素は全て疑似GT car。このROIで5–10秒のh保持車recallはT16 0.834／T32 1.489%、車→道路99.166／98.511%。10–20秒も車recall1.176／1.686%。zも低下するが同時間のhよりやや高い。固定領域であり同一物体追跡や車全体の無作為スコアではない。40秒以降は前方車移動でcar支持が減り、recoveryのcar支持は0。
+
+このROIでkeep/resetの予測マスクが最後に異なるのは開始後T16 0.88／T32 0.72秒。その後は各入力・各画素で完全一致。画面内全車recallのkeep/reset差が、それ以降の全Q1入力で0.1pt以下になる時刻はUCity0.44／0.52秒、Rittenhouse5.76／5.12秒。これは出力への開始前履歴の影響で、内部h/cの同一性・忘却時間ではない。完全無イベントでもなく、Q1全入力のイベント数は正。
+
+解釈：すでに認識していた前方車を自然低活動中の出力へ十分維持できない課題を確認できた。現在の輪郭・文脈への依存が強い仮説と整合するが、内部情報消失／zとの混合／head読出し不能は未分離。単seed・2選択区間・疑似ラベルで、LSTMやRGB蒸留一般の不可能性は結論しない。既存の「Semantic誤差を時系列部へ戻す同構造・等予算の履歴あり／reset微調整」や、状態保持と読出し混合の介入を次候補とする。今回追加学習・GPU再推論はしていない。
+
+[全体・時間別の解析と抽出画像](sequence_retention_analysis_20261209.md)、[全受領値・同一性](evaluation_records/20261209_sequence_retention_received.json)、[固定ROI・抽出検証](evaluation_records/20261209_sequence_retention_roi_received.json)。
+
+## 127. 同じh用headのz／再帰枝αu診断：低活動の失敗中は再帰枝も道路支持（2026-12-09受領）
+
+ユーザーから `/Users/at/Downloads/sequence_branch_attribution_20261209/` を受領。サーバー出力 `/home/iASL/Arata_repo/EventState/outputs/sequence_branch_attribution_20261209/`、完了2026-12-09 13:10:47 JST。seed0、`E1_b12_skip_seq16`／`E1_b12_skip_seq32`、共通E1 Encoder＋LSTM（h蒸留）・Patchwise LSTM・12層後1個スキップ。M3ED共通train3で学習した既存重みと各モデル自身のh用linear headを公開val2の既知2区間へ再利用、新規学習0。参照はInternImage由来11クラス疑似ラベル。source受領planで両モデルの追加学習は成功10,000更新、試行10,001、AMP skip1、実入力640,064窓で一致する。
+
+元retentionと同じRittenhouse1,001／UCity1,516入力を系列先頭から更新し、低活動開始時に1回だけresetする比較を維持。親と両run成功印、8成果物SHA-256、元retentionのplan/8成果物とreceipt、native動画PTS・CSV時計を照合した。原重み本体は未転送で、checkpoint/head hashはreceipt間の照合まで。元retentionの実h予測と今回actualは全8系列で全画素一致。native `h=z+αu` 誤差0、特徴丸め/AMP補正込みの全11クラス再構成logit誤差0・argmax不一致0。FP32成分和のみの最大誤差1.144409e−5、near-tieで最大1画素差。実低精度対FP32のargmax差は最大0.049272%／入力。車体崩壊を数値精度差では説明できない。
+
+uは最終PatchwiseLSTM出力射影直後・skip加算前の特徴で、現在入力と過去状態の両方を含む。蒸留projectorや内部cell cではない。同じh用headで車−道路logitへのz、αu、bias一度分、FP32基準、特徴丸め差、AMP差、実評価を分けた。z専用headとの精度比較ではない。以下はUCityのposthoc固定ROI `[330,390)×[245,305)` 内参照car画素のT32・履歴保持。画素の寄与合計／総支持画素数で計算。正は車支持、負は道路支持。実hにはbiasと精度補正も入る。
+
+| 低活動開始後 | z logit | αu logit | bias | 実h logit | 車recall% |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 0–1秒 | +4.938 | +2.844 | −0.375 | +7.404 | 99.912 |
+| 1–5秒 | −0.961 | +3.326 | −0.375 | +1.988 | 63.687 |
+| 5–10秒 | −11.665 | −1.214 | −0.375 | −13.255 | 1.489 |
+| 10–20秒 | −11.470 | −1.393 | −0.375 | −13.238 | 1.686 |
+| 20–30秒 | −4.251 | +0.958 | −0.375 | −3.670 | 45.010 |
+| 30–40秒 | −10.590 | −0.023 | −0.375 | −10.988 | 8.358 |
+
+1–5秒は再帰枝がzの道路支持を補うが、5–20秒は再帰枝自体も道路支持へ変わる。T16も5–10秒のz／αu／実hが−12.089／−1.051／−13.518、10–20秒が−11.911／−1.385／−13.674で同傾向。5–10／10–20秒のT32 αu+bias平均は−1.589／−1.768で、zを単に抑えるだけでは固定headの平均車−道路marginは正にならない。ただし領域平均・2クラス差上の診断で、全クラス予測のgate実験ではない。20–30秒には再帰枝が再び正だがzの負寄与に足りない。ROI内参照car支持は0–1秒87.18%、5–40秒100%であり、支持集合が違う前後差を原因の寄与率へ変換しない。
+
+UCity全画面の参照car画素でもT32 αu平均は0–1秒+2.059、5–10秒−0.415、10–20秒−0.524。RittenhouseのQ1全体はαuがT16 +1.452／T32 +1.320と正で、場面ごとに異なる。UCity ROIの5–40秒におけるαu保持−開始resetの加重平均差はT16 −1.20e−8／T32 −1.61e−7 logit、各入力の平均差の絶対値最大は2.52e−6／9.81e−6。これは開始前履歴が読み出しへ残す影響の小ささで、現在入力からは両状態とも更新され、内部h/cの一致や完全な無履歴を意味しない。学習済みαはT16 −0.94806737／T32 −0.92712146。学習可能な出力射影とheadがあり、αの符号単独では枝の善悪を判断しない。モデル間は別headなのでlogit絶対値をそのまま能力順位にしない。
+
+解釈：今回の失敗は「正しい車の記憶がzに押し負けるだけ」では説明できず、低活動中の再帰出力をタスクへ有用に保つことが次の検証課題。内部cellへの情報消失／出力ゲート／射影／headのいずれが原因かは未確定。単seed・選択2区間・疑似GT・posthoc固定ROI・非追跡であり、RGB蒸留やLSTM一般を否定しない。次候補は同構造・等予算の履歴あり／毎窓reset Semantic共同微調整や、保持・更新・読み出しの介入。改善保証はなく、今回新しい学習や構造変更・追加GPU処理は実施していない。
+
+[解析と画像](sequence_branch_analysis_20261209.md)、[全受領値・整合性](evaluation_records/20261209_sequence_branch_attribution_received.json)、[受領plan](evaluation_records/20261209_sequence_branch_attribution_plan_received.json)、[ローカル再集計script](evaluation_records/20261209_sequence_branch_attribution_recompute.py)。
+
+## 128. Semantic共同微調整の履歴保持／毎窓reset対照を実装（2026-12-09、実測前）
+
+§127の診断後、ユーザー依頼でSemantic CEをencoder＋LSTM＋linear headへ返す比較を実装。[全条件・実行手順](semantic_joint_finetuning.md)。精度結果を受領した記録ではなく、下記は実行可能な実験設計とローカル検証の記録。
+
+| 条件ID・条件名（共通E1 Encoder＋LSTM〈h蒸留〉・12層後スキップ・Semantic共同微調整） | 時系列学習 | 主評価 |
+| --- | --- | --- |
+| `E1_b12_skip_semft_keep` 履歴保持 | Random clip内BPTT＋Stream系列内carry／32窓境界detach | 連続推論 |
+| `E1_b12_skip_semft_reset` 毎窓リセット | 両branchとも毎窓直前にstate=None | 毎窓reset推論 |
+
+M3ED共通train3のみで更新、公開val2評価、InternImage由来11クラス疑似ラベル、seed0。両者同じ追加1万更新済み `E1_b12_skip_seq32` checkpointと既存h headから初期化する。source headは過去のval選択済みであり、未使用holdoutとは扱わない。sourceは `outputs/sequence_retention_review_20261209/plan.json` から取得して元Stage 1／Semantic receipt・hash・データsnapshotまで再照合。Random1＋Stream1のT32、64窓/update。smoke各3更新後、共通初期値へ戻して本学習各1,000更新・64,000入力窓、fresh AdamW、encoder/LSTM LR1e-5／head LR1e-4、weight decay0.01、gradient clip1.0、BF16・GradScalerなし。Randomはラベルを含むclip、Streamは未ラベルも連続更新して32窓未満の系列端数だけ除外。Semantic CEを全有効画素で正規化し、RGB・mask・Crossなし。eval modeでdropout無効・勾配有効、encoder/LSTM/headの勾配と初回実更新量を検査する。
+
+実スケジュール・正規化入力tensor・ラベル／支持・初期値hashが両armで一致し、成功更新＝optimizer試行＝予定更新・入力64×更新数を要求。非有限値はskipせず失敗保存。固定最終checkpointを評価し、新しいval選択はしない。既存成果物は不変、成功工程はhash照合再利用、失敗partialは保全して新attemptを共通初期値から実行する。
+
+評価は全nativeval2の全体・Q1〜Q5／系列別pooled confusion・mIoU・car IoU／recall・車→道路。keep学習には同じheadの毎窓resetと自然2区間の開始1回resetも追加する。既知区間のprefix/Q1/recovery・経過秒bin・固定ROI・参照非car上のcar FP率を保存。主要な学習比較はkeep-trained連続対reset-trained毎窓resetで、同一headの履歴差だけでは保持改善を判定しない。評価は直近retentionと同じFP32 backbone／h特徴FP16丸め／head FP16 AMPでそろえる。旧全val凍結cache評価のAMP backboneとは精度経路が異なり、元mIoUは参考値とする。タスク適応と汎用凍結probeを区別し、instance追跡や内部cell保持を直接立証したとは扱わない。
+
+サーバー同期後 `bash tools/run_semantic_joint.sh --follow --gpus 0,1,2` でCPU数値テスト→smoke→本学習→評価→予算/支持照合まで実行する。空きGPU最大2枚並列、ライブログ・現在工程の実測ETA/JSTを表示。ログ `outputs/semantic_joint_20261209.log`、出力 `outputs/semantic_joint_20261209/summary.json`。Macではclean HEADへ今回の変更だけを重ねた環境で軽量39件、全Python構文・shell構文・plan/CLI表示を確認。Torch数値18ケースと実GPU smoke／学習／精度／時間／VRAMはサーバーでの検証が残る。今回サーバー学習は起動していない。
