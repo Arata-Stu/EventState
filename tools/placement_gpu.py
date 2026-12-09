@@ -18,7 +18,8 @@ def semantic_worker_gpus(proc_root=Path('/proc')):
             'run_sequence_length_stage1.py', 'run_sequence_length_semantic.py',
             'render_sequence_retention_episode.py', 'render_sequence_branch_episode.py',
             'train_m3ed_semantic_joint.py', 'eval_m3ed_semantic_joint.py',
-            'probe_sequence_memory_worker.py')}
+            'probe_sequence_memory_worker.py', 'train_long_sequence.py',
+            'run_long_sequence_semantic.py')}
         for process in proc_root.iterdir():
             if not process.name.isdecimal():
                 continue

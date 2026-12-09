@@ -3819,3 +3819,21 @@ T160 allocatorの表示は確保要求218,103,808 bytes、free3,670,016、total3
 逐次化で少なくともT128、ViT checkpoint併用でT592まで実forward/backward/AdamW更新の収容条件に到達した。T592のreserved31.04GiBとT608 OOMから限界付近であり、本学習候補は余裕を取ったT512とする提案。旧成功T512はallocated25.59/reserved28.16GiB。元T32に対し系列長16倍だが、本学習完走・速度・精度/長期保持改善は保証しない。窓の実timestamps/速度は今回未受領なので秒数・所要時間へ換算しない。
 
 今回は測定用の更新を破棄するprobeの完了で、長系列本学習・Semantic評価の完了ではない。本学習ではR1S1の入力が2T窓/updateで、T32=64に対しT512=1024窓となる。同じ10,000更新なら実入力が16倍なので、入力/更新数・LR schedule・detach対照を明示した比較予算を別に設計する必要がある。T512本学習は候補のみで、新規実装・学習起動はこの受領では行っていない。§135の途中状態は今回の完了ログで更新された。
+
+## 137. T512本学習・Semanticまでの同予算3条件を実装（2026-12-09、実測前）
+
+§136の収容確認後、ユーザーが実行コマンドを依頼。[設計・実行手順](long_sequence_study.md)。新規精度を受領した記録ではない。`bash tools/run_long_sequence.sh --follow --gpus 0,1,2` でサーバーCPU数値テスト→各smoke3更新→同じT32元重みへ戻す→各625更新→6個の新z/h Semantic head→3個の同h-head毎窓resetまで一括。出力 `outputs/long_sequence_20261209/summary.json`、ログ同名`.log`。M3ED共通train3/公開val2・seed0・基本RGB h蒸留・最終12層後スキップ・FP16。元は `stage1_sequence_length_full_20261208` の追加10,000更新済みT32で、モデルのみstrict load、optimizer/scaler/RNG/stateは初期化する。旧headは流用しない。
+
+| 条件ID・条件名（共通E1 Encoder＋LSTM〈h蒸留〉・12層後スキップ） | T | 勾配蓄積 | 時間勾配 | 更新/入力予算 |
+| --- | ---: | ---: | --- | --- |
+| `E1_b12_skip_long32_a16` T32短系列対照 | 32 | 16 | clip内32窓、境界detach | 625更新/640,000窓 |
+| `E1_b12_skip_long512_d32` T512・勾配32窓 | 512 | 1 | 実LSTM内部32窓detach | 同左 |
+| `E1_b12_skip_long512` T512・全区間勾配 | 512 | 1 | clip内512窓接続 | 同左 |
+
+全条件R1＋S1を逐次計算、1,024窓/update、ViT checkpoint有効。native汎用trainerのdetach指定はencoderまで32窓に分割するため、専用trainerで全clip encoder計算を保ち、実PatchwiseLSTMの内部だけでcutを変える。主比較は同一T512・実入力/教師/時計hash一致のdetach32対full512。T32対512は更新/入力予算をそろえるが、Random初期化数/サンプリングの違いも含む。全3条件の初期tensor hash一致と成功更新=試行=625、skip0、640,000窓を要求する。
+
+元AdamW/baseLR・625更新cosine/warmup6、FP16 scale128/growth10^9を共通化。旧probeのscalerと同設定とは扱わない。非有限loss/勾配やskipは失敗保存し、入力予算を黙って延ばさない。完了成果物はhash照合再利用、partialは保持して新attemptで元重みからやり直す。元source/旧出力は不変。凍結Semanticは全体/Q1〜Q5のz/連続h/reset hとh−z・履歴効果を保存。自然ROI/動画やSemantic jointFTは含まない。
+
+空きGPU最大3枚で独立条件を並列。ログを表示し、現在の学習速度/T512 probe実測参考から工程限定ETA/JSTを出す。Semanticは表示中区間のETA、全pipelineは未計測工程を区別する。Macでは軽量検証のみ。実GPUのsmoke/625更新・新Semantic精度/実時間は未確認で、今回サーバー学習は起動していない。
+
+検証：新規stdlib20件＋既存sequence-length9件の計29件、Python8ファイルAST、shell構文、Torch不要plan/CLIが成功。初期値・実入力/時計・実予算の不一致拒否、3GPU配布、成功artifact再利用/改変拒否、smoke-only停止、Semantic完了前に親成功印を出さないこと、CPU工程中GPU予約を確認。Torchの512窓勾配/切断・実更新数値fixtureとGPU smokeはサーバー起動時に実行する設計で、Macでは実行していない。静的独立監査で既知の実行阻害は未検出。
