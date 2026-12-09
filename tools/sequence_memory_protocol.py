@@ -9,6 +9,7 @@ from event_state.dense.protocol import sha256_file
 STUDY = "sequence_memory_probe"
 STAMP = "20261209"
 SOURCE = "E1_b12_skip_seq32"
+STREAM_POLICY = "native_segments_adaptive_v1"
 TRAIN = ("car_urban_day_penno_big_loop", "car_urban_day_penno_small_loop", "car_urban_day_city_hall")
 VALIDATION = ("car_urban_day_rittenhouse", "car_urban_day_ucity_small_loop")
 PROFILES = {
@@ -44,6 +45,8 @@ def validate_plan(plan):
                     gradient_accumulation=1, detach_state_every=None)
     if plan.get("sampling") != sampling:
         raise ValueError("Expected R1+S1 full in-clip BPTT, detached between optimizer updates")
+    if plan.get("stream_policy") not in (None, STREAM_POLICY):
+        raise ValueError("Unknown Stream segmentation policy")
     measure = plan["measurement"]
     if (measure.get("precision") != "fp16" or measure.get("seed") != 0
             or type(measure.get("successful_steps")) is not int or measure["successful_steps"] < 2
@@ -64,6 +67,40 @@ def validate_plan(plan):
         if not isinstance(plan.get(key), dict) or not plan[key]:
             raise ValueError("Expected immutable source/implementation and data identities")
     return plan
+
+
+def stream_layout(plan, length, counts):
+    """Choose native full-clip segmentation before allocating CUDA/model data.
+
+    Retain the source's segments when full clips and a state-carry path exist.
+    Fall back uniformly to one segment for all profiles at long T. This is a
+    resource-probe policy; it does not change existing Stage 1 training runners.
+    """
+    if (type(length) is not int or length < 1 or set(counts) != set(plan["split"]["train"])
+            or any(type(value) is not int or value < 0 for value in counts.values())):
+        raise ValueError("Invalid common-train window counts or sequence length")
+    configured = plan["source"]["config"]["training"]["sampling"].get("stream_segments_per_sequence", 1)
+    if type(configured) is not int or configured < 1:
+        raise ValueError("Invalid source Stream segment count")
+    clips = {name: value // length for name, value in counts.items()}
+    parts = configured
+    if plan.get("stream_policy") == STREAM_POLICY:
+        parts = min(configured, min(clips.values()))
+        # Two available clips split into two one-clip lanes cannot carry any
+        # recurrent state. A single lane retains that real adjacent-clip path.
+        if parts > 1 and max(clips.values()) <= parts:
+            parts = 1
+    reason = None
+    if min(clips.values()) < 1:
+        reason = "At least one common train sequence cannot supply one full clip"
+    elif parts < 1 or min(clips.values()) < parts:
+        reason = "Fixed source Stream segmentation cannot be supplied at this T"
+    elif max(clips.values()) <= parts:
+        reason = "No native Stream segment supplies two consecutive full clips for state-carry measurement"
+    return dict(configured_segments_per_sequence=configured,
+                segments_per_sequence=parts, full_clips_by_sequence=clips,
+                supported=reason is None, reason=reason,
+                policy=plan.get("stream_policy", "source_fixed"))
 
 
 def verify_plan_files(plan):

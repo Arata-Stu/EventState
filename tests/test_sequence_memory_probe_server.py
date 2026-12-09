@@ -173,3 +173,24 @@ def test_temporal_observer_records_nonzero_detached_lanes_and_releases_hook():
     observer.close()
     assert not model.temporal_model._forward_pre_hooks
     assert not model.temporal_model._forward_hooks
+
+
+@pytest.mark.parametrize("profile", ("joined", "separate", "checkpoint_separate"))
+def test_long_clip_one_segment_policy_reaches_native_loader_config(profile, tmp_path, monkeypatch):
+    from event_state.dense import common_protocol
+    from tools.sequence_memory_protocol import STREAM_POLICY, stream_layout
+    monkeypatch.setattr(common_protocol, "audit_common", lambda _raw: None)
+    source = dict(dataset=dict(name="m3ed", train_sequences=["a", "b", "c"]),
+        training=dict(sampling=dict(stream_segments_per_sequence=2)), teacher=dict(cache_features=True),
+        model=dict(temporal=dict(after_blocks=[12], residual_skip=True), event_encoder={}),
+        loss=dict(h_distill=dict(enabled=True), z_objective=dict(type="none")), output={})
+    plan = dict(source=dict(config=source), split=dict(train=["a", "b", "c"]),
+        paths=dict(prepared_root=str(tmp_path), teacher_cache_dir=str(tmp_path), teacher_checkpoint="fixture.pth"),
+        measurement=dict(seed=0), stream_policy=STREAM_POLICY)
+    layout = stream_layout(plan, 1024, dict(a=8500, b=1500, c=4500))
+    cfg = probe.runtime_config(plan, profile, 1024, tmp_path, torch.device("cpu"), stream_layout=layout)
+    assert cfg.dataset.sequence_length == 1024
+    assert cfg.training.sampling.stream_segments_per_sequence == 1
+    assert cfg.training.sampling.batching == "joined"  # common input sampler before execution switch
+    assert cfg.model.temporal.detach_state_every is None
+    assert cfg.model.event_encoder.pretrained_init is False

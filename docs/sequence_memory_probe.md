@@ -1,8 +1,28 @@
 # 長系列Stage 1のVRAM探索
 
-2026-12-09実装。**実測前**。M3EDの既存学習済み `E1_b12_skip_seq32` E1 Encoder＋LSTM（h蒸留）・12層後スキップから、encoder・LSTM・h projectorを全て更新して収容可能な系列長を測る。GPUを空けるために他の学習を止める処理はない。MacでTorch/GPU測定はしない。
+2026-12-09実装・初回測定ログ受領。ViT再計算併用でT512まで成功し、T1024のStream分割エラーを修正。M3EDの既存学習済み `E1_b12_skip_seq32` E1 Encoder＋LSTM（h蒸留）・12層後スキップから、encoder・LSTM・h projectorを全て更新して収容可能な系列長を測る。GPUを空けるために他の学習を止める処理はない。MacでTorch/GPU測定はしない。
 
-## サーバーで実行
+## 初回のT1024 Stream分割エラー後に再開
+
+初回ログは通常joinedが成功T64/OOM80、逐次が成功T128/OOM192、逐次＋ViT再計算が成功T512/OOM未観測。T1024はsmall_loopを2Streamへ分割できず、モデル構築・forward/backwardより前に停止した。これはCUDA OOMではない。台帳§134に受領記録を保存。
+
+修正版では各系列のfullclip数を調べ、元の2分割とstate-carryの余地があるTはそのまま、長Tで不足する場合だけ全profile共通で1分割へ切り替える。分割後どのStreamにも連続2clipがない場合など、本当にstate-carry測定入力が足りない長さは`unsupported_length`へ分ける。既存のStage1本学習runnerは変更しない。
+
+旧planは実装SHAに固定されているため上書きせず、**新tagへ成功測定を読み取り再利用**する。次をサーバーで実行する：
+
+```bash
+cd /home/iASL/Arata_repo/EventState &&
+git pull --ff-only &&
+bash tools/probe_sequence_memory.sh --follow --gpus 0,1,2 \
+  --tag 20261209_streamfix \
+  --reuse-from /home/iASL/Arata_repo/EventState/outputs/sequence_memory_probe_20261209
+```
+
+旧parentの成功印は不要。既知の元実装`92f22b3`、元重み/config/正規化/データ・変更しないnativeコードのSHA、各trialのplan/result/manifest/SUCCESSを照合する。新方針とStream分割が同じ`ok`/明示`oom`だけ元ファイルを参照する。source、予算、nativeコード等が異なれば拒否し、未完了partial・失敗T1024は成功へ変換しない。旧出力は削除/書換しない。旧T160が未完了ならT160、旧checkpointT1024は修正版で再測定し、確認済みjoinedの境界は再測定しない。
+
+出力 `outputs/sequence_memory_probe_20261209_streamfix/summary.json`、ログ同名`.log`。別端末は `bash tools/probe_sequence_memory.sh --watch --tag 20261209_streamfix`。以後の再起動も上の`--reuse-from`付き同じコマンドを使う。修正後の実GPU再開はまだ未確認。
+
+## 新規探索をサーバーで実行
 
 ```bash
 cd /home/iASL/Arata_repo/EventState &&
@@ -58,3 +78,5 @@ bash tools/probe_sequence_memory.sh --follow --gpus 0,1,2 \
 ## 実装時の検証
 
 MacではTorchを読み込まず、新規stdlib25件と関連既存25件の計50件、Python構文11ファイル、shell構文とplan表示を確認した。プロセス回収5件はfixtureが起動した子/孫だけを対象にsandbox外で確認。実データpreflight、Torch数値テスト、FP16実GPUの収容長・速度はサーバーでの確認が残る。
+
+2026-12-09 Stream修正時：探索/分割20件＋旧測定再利用11件の計31件、固定旧版17SHA、変更Python8ファイルAST・shell構文・新CLI表示をMacで確認。元2分割例外のmetadata-only再現と、親の未完了Tだけの選択を含む。runtimeへの1分割指定を確認するTorch CPU3caseは起動前テストへ追加し、サーバー実行待ち。

@@ -1,0 +1,64 @@
+{
+  "received_date_jst": "2026-12-09",
+  "source": "user pasted server log",
+  "raw_log": "docs/evaluation_records/20261209_sequence_memory_probe_failure_received.txt",
+  "raw_log_sha256": "6a6014c0de894b18e264085d992c2a89bf540f58f2719eb2bf1fd42d0ed00ce8",
+  "study": "sequence_memory_probe",
+  "output_root": "/home/iASL/Arata_repo/EventState/outputs/sequence_memory_probe_20261209",
+  "status": "failed_before_completion",
+  "last_snapshot_jst": "12/09 20:54 JST",
+  "protocol_context": {
+    "dataset": "M3ED",
+    "seed": 0,
+    "split": "common train3 only; no val inputs",
+    "source_condition": "E1_b12_skip_seq32",
+    "source": "Stage 1 final-skip h-distilled source, completed additional 10000 updates",
+    "precision": "fp16",
+    "successful_steps_per_trial": 3,
+    "max_attempts_per_trial": 12,
+    "provenance": "fixed runner contract; raw plan/result JSON not received"
+  },
+  "observations": {
+    "joined": {
+      "label": "E1 Encoder＋LSTM（h蒸留）・12層後スキップ・R/S同時計算",
+      "largest_tested_successful_length": 64,
+      "smallest_observed_oom_length": 80,
+      "peak_allocated_gib_display": "26.00",
+      "peak_reserved_gib_display": "26.49",
+      "termination": "observed_oom_bracket"
+    },
+    "separate": {
+      "label": "E1 Encoder＋LSTM（h蒸留）・12層後スキップ・R/S逐次計算",
+      "largest_tested_successful_length": 128,
+      "smallest_observed_oom_length": 192,
+      "peak_allocated_gib_display": "26.25",
+      "peak_reserved_gib_display": "26.51",
+      "next_length": 160,
+      "T160_outcome": "not confirmed by pasted log"
+    },
+    "checkpoint_separate": {
+      "label": "E1 Encoder＋LSTM（h蒸留）・12層後スキップ・R/S逐次＋ViT再計算",
+      "largest_tested_successful_length": 512,
+      "smallest_observed_oom_length": null,
+      "peak_allocated_gib_display": "25.59",
+      "peak_reserved_gib_display": "28.16",
+      "next_length": 1024,
+      "T1024_outcome": "input loader construction failed; not a CUDA OOM"
+    }
+  },
+  "failure": {
+    "type": "ValueError",
+    "message": "car_urban_day_penno_small_loop: too few clips for 2 stream segments",
+    "where": "build_runtime -> build_dataloaders -> segments(stream_dataset.clip_records, 2)",
+    "phase": "before model construction/source restore/forward/backward at T1024",
+    "worker_exit_status": 1,
+    "trial": "trials/checkpoint_separate/T01024/attempt-4ea045a2264b49ce895af8df8af583a6",
+    "dispatch": "logs/round-2e891cb35dad4d6899fbeb008abfbeb3"
+  },
+  "limits": [
+    "Only pasted log checked, not raw plan/result/manifests/receipts.",
+    "Peak values are rounded displayed GiB values.",
+    "T160 and T1024 CUDA capacity are not confirmed.",
+    "Successful probe updates do not establish full-training success or memory/accuracy improvement."
+  ]
+}

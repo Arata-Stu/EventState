@@ -1,5 +1,9 @@
 # ScaleEvent に合わせた z/h 蒸留
 
+## VRAM実測：ViT再計算でT512まで到達、T1024のloader停止を修正（2026-12-09）
+
+台帳§134。M3ED共通train3・seed0・FP16のencoder/LSTM/h-projector共同RGB h蒸留で、通常joinedは成功T64/OOM80、R/S逐次は成功T128/OOM192、逐次＋ViT checkpointは成功T512/まだOOM未観測。後者のpeak allocated/reservedは25.59/28.16GiB。各成功は3更新の資源測定で、本学習・精度・自然低活動中の記憶獲得は未検証。T1024はVRAMではなく、短い系列を2Streamへ割るsource前提によりGPU学習前のloader構築で失敗した。長Tのfullclip数に応じ全profile共通2→1分割へfallbackし、旧成功測定を照合して新tagへ再利用する修正。詳細/コマンドは [長系列VRAM探索](sequence_memory_probe.md)。修正後の実GPU再開は未確認。以下の未測定記述は初回実装当時の履歴。
+
 ## 長系列の収容可否を先に測る実装（2026-12-09、実GPU未測定）
 
 ユーザーが「行けるだけ試したい」と発言し、[長系列Stage1 VRAM探索](sequence_memory_probe.md)を実装した。通常joined、R/S逐次backward、逐次＋全ViT block activation checkpointingの3方式を、M3ED共通train3・seed0・FP16・既存T32最終skip E1の同じ初期重み/基本h蒸留から比較する。同じTでは入力tensor/教師hashをそろえ、T内detachなし、clip間の状態値継承と更新間detachを保つ。各Tでbackward/実AdamW成功3更新まで含め、T32から倍増して最大測定T1024、CUDA OOMとの境界を16窓刻みに絞る。全成功時のT1024を最大能力と呼ばず、timeout/hostOOM/数値/データ異常は別の失敗とする。

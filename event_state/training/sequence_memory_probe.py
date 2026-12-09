@@ -8,7 +8,7 @@ import math
 import torch
 
 
-def runtime_config(plan, profile, length, output, device):
+def runtime_config(plan, profile, length, output, device, *, stream_layout=None):
     """Change measured execution only; retain the source objective/optimizer."""
     from omegaconf import OmegaConf
     from event_state.dense.common_protocol import audit_common
@@ -42,6 +42,10 @@ def runtime_config(plan, profile, length, output, device):
     training["sampling"].update(mode="mixed", batching="joined",
                                  random_batch_size=1, stream_batch_size=1,
                                  random_weight=1.0, stream_weight=1.0)
+    if stream_layout is not None:
+        if not stream_layout["supported"]:
+            raise ValueError("Unsupported Stream layout must not enter native runtime construction")
+        training["sampling"]["stream_segments_per_sequence"] = stream_layout["segments_per_sequence"]
     raw["device"], raw["seed"] = str(device), plan["measurement"]["seed"]
     raw["output"]["directory"] = str(output)
     return OmegaConf.create(raw)

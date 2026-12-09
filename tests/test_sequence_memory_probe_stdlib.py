@@ -67,6 +67,61 @@ class SearchTests(unittest.TestCase):
                 protocol.search_state(rows, self.search)
 
 
+class StreamLayoutTests(unittest.TestCase):
+    def setUp(self):
+        self.plan = dict(stream_policy=protocol.STREAM_POLICY,
+            split=dict(train=list(protocol.TRAIN)),
+            source=dict(config=dict(training=dict(sampling=dict(stream_segments_per_sequence=2)))))
+        self.counts = dict(zip(protocol.TRAIN, (8500, 1500, 4500)))
+
+    def test_low_t_keeps_original_two_segment_input_schedule(self):
+        layout = protocol.stream_layout(self.plan, 512, self.counts)
+        self.assertTrue(layout["supported"])
+        self.assertEqual(layout["segments_per_sequence"], 2)
+        self.assertEqual(layout["full_clips_by_sequence"][protocol.TRAIN[1]], 2)
+
+    def test_t1024_falls_back_to_one_and_native_sampler_carries_state(self):
+        from event_state.dense.stream_lanes import FullStreamBatchSampler, segments
+        length = 1024
+        layout = protocol.stream_layout(self.plan, length, self.counts)
+        self.assertTrue(layout["supported"])
+        self.assertEqual(layout["segments_per_sequence"], 1)
+        records = [(name, 1+index*length, length) for name in protocol.TRAIN
+                   for index in range(self.counts[name]//length)]
+        with self.assertRaisesRegex(ValueError, "too few clips for 2"):
+            segments(records, 2)
+        groups = segments(records, layout["segments_per_sequence"])
+        native = iter(FullStreamBatchSampler(groups, 1, 10000))
+        first, second = next(native)[0][0], next(native)[0][0]
+        self.assertEqual(records[first][0], records[second][0])
+        self.assertEqual(records[second][1]-records[first][1], length)
+
+    def test_insufficient_input_or_no_consecutive_clip_is_not_cuda_oom(self):
+        layout = protocol.stream_layout(self.plan, 2048, self.counts)
+        self.assertFalse(layout["supported"])
+        self.assertIn("one full clip", layout["reason"])
+        layout = protocol.stream_layout(self.plan, 1024, {name:1100 for name in protocol.TRAIN})
+        self.assertFalse(layout["supported"])
+        self.assertIn("state-carry", layout["reason"])
+
+    def test_two_clips_use_one_segment_so_state_carry_remains_measurable(self):
+        layout = protocol.stream_layout(self.plan, 1024, {name:2100 for name in protocol.TRAIN})
+        self.assertEqual(layout["segments_per_sequence"], 1)
+        self.assertTrue(layout["supported"])
+
+    def test_legacy_fixed_parts_are_identified_without_changing_recipe(self):
+        self.plan.pop("stream_policy")
+        layout = protocol.stream_layout(self.plan, 1024, self.counts)
+        self.assertFalse(layout["supported"])
+        self.assertEqual(layout["segments_per_sequence"], 2)
+        self.assertIn("Fixed source", layout["reason"])
+
+    def test_input_counts_must_cover_exact_common_train(self):
+        for counts in ({}, {name:-1 for name in protocol.TRAIN}):
+            with self.assertRaises(ValueError):
+                protocol.stream_layout(self.plan, 1024, counts)
+
+
 class IdentityTests(unittest.TestCase):
     def test_prefix_comparison_tolerates_different_skip_counts_not_changed_inputs(self):
         a = dict(sequence_length=32, steps=[dict(inputs=[dict(branch="random", events_sha256="a"),

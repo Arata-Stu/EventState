@@ -24,7 +24,7 @@ from tools.b3_skip_progress import launch_and_follow
 from tools.common_depth_parallel import parse_gpus, run_parallel
 from tools.placement_gpu import idle_placement_gpus
 from tools.sequence_memory_protocol import (
-    PROFILES, SOURCE, STAMP, STUDY, TRAIN, VALIDATION, checked_trial,
+    PROFILES, SOURCE, STAMP, STREAM_POLICY, STUDY, TRAIN, VALIDATION, checked_trial,
     compare_input_prefixes, read, save, search_state, sha256_file, verify_plan_files,
 )
 
@@ -47,6 +47,7 @@ def parser():
     p.add_argument("--source-root", type=Path, default=ROOT / "outputs/stage1_sequence_length_full_20261208")
     p.add_argument("--data-root", type=Path, default=Path("/home/iASL/Arata_repo/dataset"))
     p.add_argument("--interval", type=int, default=30)
+    p.add_argument("--reuse-from", type=Path, help="Read completed measurements from the original verified probe; use a new tag")
     return p
 
 
@@ -61,6 +62,10 @@ def configure(a):
         raise ValueError("Use a safe tag, multiples of16 >=32, >=2 successful updates and positive limits")
     a.source_root, a.data_root = a.source_root.expanduser().resolve(), a.data_root.expanduser().resolve()
     a.output = ROOT / f"outputs/sequence_memory_probe_{a.tag}"
+    if a.reuse_from is not None:
+        a.reuse_from = a.reuse_from.expanduser().resolve()
+        if a.reuse_from == a.output:
+            raise ValueError("--reuse-from must preserve the old output; choose a different --tag")
     return a
 
 
@@ -112,14 +117,15 @@ def build_plan(a):
     implementation = {}
     for filename in (
         "tools/probe_sequence_memory.py", "tools/probe_sequence_memory_worker.py",
-        "tools/sequence_memory_protocol.py", "tools/sequence_memory_supervisor.py",
+        "tools/sequence_memory_protocol.py", "tools/sequence_memory_supervisor.py", "tools/sequence_memory_reuse.py",
         "event_state/training/sequence_memory.py", "event_state/training/sequence_memory_probe.py",
         "event_state/training/engine.py", "event_state/training/data.py", "event_state/training/factory.py",
         "event_state/training/checkpoint.py", "event_state/data/m3ed.py",
         "event_state/models/event_state.py", "event_state/models/temporal/stages.py",
         "event_state/models/temporal/lstm.py",
         "tests/test_sequence_memory_checkpoint_server.py", "tests/test_sequence_memory_probe_server.py",
-        "tests/test_sequence_memory_supervisor_stdlib.py",
+        "tests/test_sequence_memory_supervisor_stdlib.py", "tests/test_sequence_memory_probe_stdlib.py",
+        "tests/test_sequence_memory_reuse_stdlib.py",
     ):
         path = ROOT / filename
         implementation[str(path)] = sha256_file(path)
@@ -131,12 +137,16 @@ def build_plan(a):
         sampling=dict(sequence_lengths_base=32, random_batch_size=1, stream_batch_size=1,
                       gradient_accumulation=1, detach_state_every=None),
         measurement=dict(successful_steps=a.successful_steps, max_attempts=a.max_attempts, precision="fp16", seed=0),
-        profiles=PROFILES, assets=assets, implementation=implementation, data_snapshots=snapshots,
+        profiles=PROFILES, stream_policy=STREAM_POLICY, assets=assets, implementation=implementation, data_snapshots=snapshots,
         search=dict(min_length=a.min_length, max_length=a.max_length, resolution=16, refine=not a.no_refine),
         timeout_seconds=a.timeout_minutes * 60,
         purpose="disposable resource measurement; no accuracy comparison or full-training launch",
         input_contract="same native joined R1/S1 samplers at each T; compare consumed tensor-hash prefixes",
         initialization="strict model-only T32 source; fresh optimizer/scaler/state/RNG for every trial")
+    if a.reuse_from is not None:
+        from tools.sequence_memory_reuse import prepare_reuse
+        plan["reuse"] = prepare_reuse(a.reuse_from, plan)
+        plan["assets"].update(plan["reuse"]["assets"])
     verify_plan_files(plan)
     return plan
 
@@ -224,9 +234,18 @@ def execute(a, plan):
             env = dict(os.environ, CUDA_VISIBLE_DEVICES="")
             subprocess.run([sys.executable, "-m", "pytest", "-q",
                 "tests/test_sequence_memory_checkpoint_server.py", "tests/test_sequence_memory_probe_server.py",
-                "tests/test_sequence_memory_supervisor_stdlib.py"],
+                "tests/test_sequence_memory_supervisor_stdlib.py", "tests/test_sequence_memory_probe_stdlib.py",
+                "tests/test_sequence_memory_reuse_stdlib.py"],
                 cwd=ROOT, env=env, check=True)
             results = load_trials(a.output, plan_path)
+            if plan.get("reuse"):
+                from tools.sequence_memory_reuse import load_reused
+                imported = load_reused(plan)
+                for profile, values in imported.items():
+                    results[profile].extend(values)
+                    if values:
+                        print(f"[reuse] {profile} {PROFILES[profile]['label']} | "
+                              f"verified {len(values)} existing measurements from {plan['reuse']['plan']}", flush=True)
             next_notice = 0.
             while True:
                 verify_plan_files(plan)
@@ -310,6 +329,9 @@ def main(argv=None):
         print(f"{a.successful_steps} successful FP16 AdamW updates/trial, <= {a.max_attempts} attempts, timeout {a.timeout_minutes:g} min/trial.")
         for key, value in PROFILES.items():
             print(key, value["label"])
+        print("Stream segments: keep source count when possible, fall back uniformly to one at long T.")
+        if a.reuse_from is not None:
+            print(f"Reuse completed verified measurements read-only: {a.reuse_from}")
         print(f"Real server preflight required. Output: {a.output}; no full training or Semantic launched.")
         return 0
     plan = build_plan(a)

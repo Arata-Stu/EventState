@@ -47,7 +47,7 @@ def main():
         ObservedIterator, TemporalObserver, assert_actual_update, assert_finite_forward_metrics, finite_metrics,
         full_gradient_config, is_cuda_oom, optimizer_state_evidence, runtime_config,
     )
-    from tools.sequence_memory_protocol import read, save, validate_plan, verify_plan_files
+    from tools.sequence_memory_protocol import read, save, stream_layout, validate_plan, verify_plan_files
 
     started = time.monotonic()
     output = args.output.expanduser().resolve()
@@ -120,11 +120,17 @@ def main():
             metadata = read(Path(plan["paths"]["prepared_root"]) / sequence / "metadata.json")
             counts[sequence] = int(metadata["frame_count"]) - 1
         result["training_input_windows_by_sequence"] = counts
-        if any(count < args.sequence_length for count in counts.values()):
+        layout = stream_layout(plan, args.sequence_length, counts)
+        result["stream_layout"] = layout
+        if not layout["supported"]:
             result["status"] = "unsupported_length"
-            result["reason"] = "At least one common train sequence cannot supply one full clip"
+            result["reason"] = layout["reason"]
         else:
-            cfg = runtime_config(plan, args.profile, args.sequence_length, output, device)
+            print(f"[stream-layout] T{args.sequence_length}: "
+                  f"{layout['segments_per_sequence']} segments/sequence "
+                  f"(source {layout['configured_segments_per_sequence']}); "
+                  f"full clips: {layout['full_clips_by_sequence']}", flush=True)
+            cfg = runtime_config(plan, args.profile, args.sequence_length, output, device, stream_layout=layout)
             result["runtime_config"] = OmegaConf.to_container(cfg, resolve=True)
             # Build native data/loss/fresh AdamW/scaler. Generic warm-start
             # validation has been disabled explicitly in this probe config.

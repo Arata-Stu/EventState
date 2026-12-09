@@ -3765,3 +3765,23 @@ keep評価は `/home/iASL/Arata_repo/EventState/outputs/semantic_joint_20261209_
 サーバーCPU数値/プロセス回収テスト→空きGPU最大3枚で並列探索、ライブログと現試行だけの実測ETA/JST。全体終了見込みはadaptive探索のため未確定。全成功なら「測定上限まで成功」で、最大収容長や本学習完走を保証しない。T増大時は入力数も増えるので、これは等予算な精度比較ではない。本学習/Semanticは自動起動しない。MacではTorchを実行せず構文/stdlib検証のみ。実サーバー数値テスト、CUDA収容長/速度・新しい精度結果は未確認。
 
 検証：今回追加のstdlib25件（探索/成果物/GPU予約14、checkpoint6、プロセス回収5）、既存sequence-length9・Semantic joint16件の計50件が成功。プロセス回収5件はMac sandboxのprocess照会制限を避け、fixture自身の子プロセスだけを対象にsandbox外で実施。新規Python11ファイルAST・shell構文・Torch不要plan表示を確認。Torch数値fixtureはサーバーの起動時実行に残しており、これらの軽量成功を実GPU通過とは扱わない。
+
+## 134. 長系列VRAM探索：T512まで成功、T1024はStream分割前提で停止（2026-12-09）
+
+ユーザーから12/09 20:54 JSTの途中snapshotと親/子tracebackを受領。[受領値・確認境界](evaluation_records/20261209_sequence_memory_probe_failure_received.json)、[受領ログ全文](evaluation_records/20261209_sequence_memory_probe_failure_received.txt)。出力 `/home/iASL/Arata_repo/EventState/outputs/sequence_memory_probe_20261209`。§133の固定runnerに基づくM3ED共通train3・seed0・FP16、同じT32追加10,000更新済み `E1_b12_skip_seq32` E1 Encoder＋LSTM（h蒸留）・12層後スキップから各3成功更新/最大12試行。raw plan/result/manifest/UUIDはまだ受領していない。
+
+| 測定ID・条件名（共通E1 Encoder＋LSTM〈h蒸留〉・12層後スキップ） | 成功最大T | 観測OOM最小T | 成功時peak allocated / reserved GiB | 状態 |
+| --- | ---: | ---: | ---: | --- |
+| `joined` R/S同時計算 | 64 | 80 | 26.00 / 26.49 | 16窓刻みの境界到達 |
+| `separate` R/S逐次計算 | 128 | 192 | 26.25 / 26.51 | T160測定開始、結果未確認 |
+| `checkpoint_separate` R/S逐次＋ViT再計算 | 512 | 未観測 | 25.59 / 28.16 | T1024はloader構築で失敗 |
+
+表示値は丸めたGiBで保存。通常joinedから逐次で少なくともT128、ViT checkpoint併用でT512までforward/backward/AdamW成功条件へ到達した。収容可能な最大長の確定や本学習完走、精度・長期保持改善を意味しない。窓の実時間/速度は今回未受領なので秒へ換算しない。
+
+T1024は `build_runtime→build_dataloaders→segments` で `car_urban_day_penno_small_loop: too few clips for 2 stream segments`。sourceの2分割を長Tにも固定したこちらの実装不備で、GPUのforward/backward前。短い系列から1024窓clipを2本取れないためであり、CUDA OOM・NaN・学習失敗として容量上限へ分類しない。親はworker exit1で全体停止し他の自分のworker群を回収する設計で、同時起動T160の成否は未確認。
+
+修正では各系列のfull Stream clip数=floor((frame_count−1)/T)を先に数え、全系列で元2分割とstate-carryの余地を保てれば維持し、長Tで不足する場合は全profile一律1分割へ切り替える。各系列1clip未満、または分割後どのStreamにも連続2clipがなくstate-carry測定できない場合は入力長制約として記録する。既存Stage1本学習runner・source重み・train poolは変更しない。旧Tの分割と入力順を維持できる成功/明示OOM測定だけ、旧plan/固定実装版92f22b3/成果物/元重み/データを再照合して新tagへ読み取り再利用する。失敗T1024や未完了T160を成功扱いせず、新attemptで測定。旧出力は変更しない。
+
+再開は `bash tools/probe_sequence_memory.sh --follow --gpus 0,1,2 --tag 20261209_streamfix --reuse-from /home/iASL/Arata_repo/EventState/outputs/sequence_memory_probe_20261209`、出力 `outputs/sequence_memory_probe_20261209_streamfix/summary.json`。ログ/現試行実測ETA/JSTを維持。新しい容量境界・修正後のサーバー再開は未確認。手順 `docs/sequence_memory_probe.md`。
+
+修正検証：MacでTorchを読み込まず、探索/分割20件・読み取り再利用11件の計31件が成功。native samplerのmetadata-only fixtureで元のT1024/2分割例外と1分割後の隣接clipを再現し、親が完了joinedを再実行せず未完了T160/T1024を選ぶ統合fixtureも確認。旧実装17ファイルの固定SHAはGitの92f22b3の実byteと照合。変更Python8ファイルAST・shell構文・新tag/reuse付きplan表示も確認。全profileで1分割指定がruntime configへ届くサーバーCPU数値fixtureを3case追加したが、Macでは未実行。修正後のサーバー実データ・CUDA結果は未確認。
