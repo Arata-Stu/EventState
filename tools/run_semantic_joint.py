@@ -22,7 +22,7 @@ from tools.b3_skip_progress import launch_and_follow
 from tools.common_depth_parallel import parse_gpus, run_parallel
 from tools.placement_gpu import idle_placement_gpus
 from tools.semantic_joint_protocol import (
-    GROUPS, POLICIES, SOURCE, STAMP, STUDY, TRAIN, VALIDATION, checked_artifact,
+    GROUPS, POLICIES, SOURCE, STAMP, STUDY, TRAIN, VALIDATION, activity_manifest_file_sha256, checked_artifact,
     compare_training, label, read, save, sha256_file, validate_plan, verify_plan_files,
 )
 
@@ -86,7 +86,7 @@ def build_plan(a):
         snapshots = read(semantic_inputs)["data_snapshots"]["m3ed"]
         assets = {str(path): sha256_file(path), source["source_summary"]: source["source_summary_sha256"],
                   str(semantic_inputs): sha256_file(semantic_inputs), source["selection"]: source["selection_sha256"],
-                  source["activity_manifest"]: source["activity_manifest_sha256"],
+                  source["activity_manifest"]: activity_manifest_file_sha256(source, snapshots),
                   receipt["checkpoint"]: receipt["backbone_sha256"], receipt["head"]: receipt["head_sha256"],
                   str(head_config_path): receipt["head_config_sha256"], receipt["report"]: receipt["report_sha256"]}
         paths = dict(prepared_root=str(a.data_root / "m3ed_cache/half_dagr"),
@@ -110,7 +110,7 @@ def build_plan(a):
                 head=receipt["head"], head_sha256=receipt["head_sha256"], head_config=str(head_config_path),
                 head_config_sha256=receipt["head_config_sha256"], receipt=receipt), paths=paths,
             split=dict(train=list(TRAIN), validation=list(VALIDATION)), assets=assets, implementation=implementation,
-            data_snapshots=snapshots,
+            data_snapshots=snapshots, activity_manifest_identity_sha256=source["activity_manifest_sha256"],
             scenes=source["scenes"], fixed_rois={"car_urban_day_ucity_small_loop": [330,245,390,305]},
             training=dict(steps=a.steps, smoke_steps=a.smoke_steps, sequence_length=32,
                 random_batch_size=1, stream_batch_size=1, frames_per_update=64, seed=0,

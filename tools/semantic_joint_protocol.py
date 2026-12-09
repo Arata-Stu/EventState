@@ -67,11 +67,37 @@ def validate_plan(plan):
     return plan
 
 
+def activity_manifest_file_sha256(source, snapshots):
+    """Keep the validated content identity separate from the original file SHA.
+
+    ActivityIndex identities hash canonical JSON, whereas Semantic data snapshots
+    hash the original bytes (including formatting). Neither check substitutes for
+    the other; bind this run to both already verified source identities.
+    """
+    from event_state.activity_quantiles import ActivityIndex
+
+    path = Path(source["activity_manifest"]).resolve()
+    matches = [value for filename, value in snapshots.items() if Path(filename).resolve() == path]
+    if len(matches) != 1:
+        raise ValueError("Activity manifest must have one original Semantic data snapshot")
+    if ActivityIndex.load(path).identity["manifest_sha256"] != source["activity_manifest_sha256"]:
+        raise ValueError("Activity manifest content identity differs from the completed review")
+    actual = sha256_file(path)
+    if actual != matches[0]["sha256"]:
+        raise ValueError("Activity manifest file differs from the original Semantic data snapshot")
+    return actual
+
+
 def verify_plan_files(plan):
     validate_plan(plan)
     for filename, expected in plan.get("assets", {}).items():
         if sha256_file(filename) != expected:
             raise ValueError(f"Joint fine-tuning source changed: {filename}")
+    if "activity_manifest_identity_sha256" in plan:
+        from event_state.activity_quantiles import ActivityIndex
+        if (ActivityIndex.load(plan["paths"]["activity_manifest"]).identity["manifest_sha256"]
+                != plan["activity_manifest_identity_sha256"]):
+            raise ValueError("Joint activity manifest content identity changed")
     # The completed Semantic source already hashed targets. Recheck the recorded
     # size and mtime instead of rereading tens of GB before every worker.
     for filename, expected in plan.get("data_snapshots", {}).items():

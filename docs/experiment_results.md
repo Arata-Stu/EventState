@@ -3698,3 +3698,13 @@ M3ED共通train3のみで更新、公開val2評価、InternImage由来11クラ�
 評価は全nativeval2の全体・Q1〜Q5／系列別pooled confusion・mIoU・car IoU／recall・車→道路。keep学習には同じheadの毎窓resetと自然2区間の開始1回resetも追加する。既知区間のprefix/Q1/recovery・経過秒bin・固定ROI・参照非car上のcar FP率を保存。主要な学習比較はkeep-trained連続対reset-trained毎窓resetで、同一headの履歴差だけでは保持改善を判定しない。評価は直近retentionと同じFP32 backbone／h特徴FP16丸め／head FP16 AMPでそろえる。旧全val凍結cache評価のAMP backboneとは精度経路が異なり、元mIoUは参考値とする。タスク適応と汎用凍結probeを区別し、instance追跡や内部cell保持を直接立証したとは扱わない。
 
 サーバー同期後 `bash tools/run_semantic_joint.sh --follow --gpus 0,1,2` でCPU数値テスト→smoke→本学習→評価→予算/支持照合まで実行する。空きGPU最大2枚並列、ライブログ・現在工程の実測ETA/JSTを表示。ログ `outputs/semantic_joint_20261209.log`、出力 `outputs/semantic_joint_20261209/summary.json`。Macではclean HEADへ今回の変更だけを重ねた環境で軽量39件、全Python構文・shell構文・plan/CLI表示を確認。Torch数値18ケースと実GPU smoke／学習／精度／時間／VRAMはサーバーでの検証が残る。今回サーバー学習は起動していない。
+
+## 129. Semantic共同微調整の初回preflight停止とSHA照合修正（2026-12-09）
+
+ユーザーから `git pull --ff-only` 後の初回起動ログを受領。PID3157106、ログ `/home/iASL/Arata_repo/EventState/outputs/semantic_joint_20261209.log`。予定は§128のM3ED共通train3／公開val2、seed0、T32 E1 Encoder＋LSTM（h蒸留）・12層後スキップから `E1_b12_skip_semft_keep` 履歴保持と `E1_b12_skip_semft_reset` 毎窓リセットの共同微調整。smoke3・本学習各1,000更新。数値精度や学習lossは未取得。[受領ログ・実行境界](evaluation_records/20261209_semantic_joint_preflight_failure_received.json)。
+
+`run_semantic_joint.build_plan→semantic_joint_protocol.verify_plan_files` が `outputs/semantic_depth_activity_20261110/manifests/m3ed.json` に対し `Joint fine-tuning source changed` で停止。コードの実行順から、plan保存・サーバーCPU数値テスト・smoke・GPU学習より前の失敗であり、今回の起動による学習更新は0。データ破損や元重み変更を確認した結果ではない。
+
+原因はactivity manifestの内容を正規化したcanonical SHAをrawファイルSHAとしてassetsへ格納した実装ミス。`ActivityIndex.identity.manifest_sha256` はcanonical JSON SHA、既存Semantic `data_snapshots[path].sha256` はraw byte SHAであり、正常なpretty JSONでも通常一致しない。修正ではcanonical identityの元reviewとの一致と、raw SHAの元Semantic snapshotとの一致を別々に要求し、plan.assetsにはraw SHA、専用fieldにはcanonical identityを保存する。source検査の無効化・manifestや学習済み重みの変更はない。
+
+同じ不一致を再現するpretty JSON fixtureと、内容identity違い／書式だけ変更したraw不一致の拒否を追加。軽量41件とshell構文検証が通過。実サーバーのpreflight通過・Torch数値テスト・GPU smokeは未確認。今回のtraceはexecute前なので、この起動だけなら成果物削除やkill・新tagは不要で、修正同期後に同じコマンドを再実行する。別にplan/学習成果物が既存の場合は、その照合拒否を回避せず別tagを使う。

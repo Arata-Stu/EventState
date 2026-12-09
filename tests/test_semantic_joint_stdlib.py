@@ -60,6 +60,43 @@ class SemanticJointPortableTests(unittest.TestCase):
         plan=self.plan(); plan["split"]["train"].append(protocol.VALIDATION[0])
         with self.assertRaises(ValueError): protocol.validate_plan(plan)
 
+    def activity_fixture(self):
+        from event_state.activity_quantiles import ActivityIndex, M3ED_SOURCE_CONTRACT, build_activity_manifest
+        rows=[dict(sequence="train",timestamp=i*1000,previous_timestamp=(i-1)*1000,
+                   event_count=i,window_us=1000,event_rate_hz=i*1000.) for i in range(1,7)]
+        payload=build_activity_manifest(rows,["train"],reference=dict(role="train",name="common",manifest_sha256="a"*64),
+            source_metadata_sha256={"train":"b"*64},source_contract=M3ED_SOURCE_CONTRACT)
+        path=self.root/"activity.json";protocol.save(path,payload)
+        identity=ActivityIndex.load(path).identity["manifest_sha256"]
+        source=dict(activity_manifest=str(path),activity_manifest_sha256=identity)
+        stat=path.stat()
+        snapshots={str(path):dict(sha256=protocol.sha256_file(path),size=stat.st_size,mtime_ns=stat.st_mtime_ns)}
+        self.assertNotEqual(identity,snapshots[str(path)]["sha256"])
+        return source,snapshots
+
+    def test_pretty_json_activity_identity_is_not_a_file_sha(self):
+        source,snapshots=self.activity_fixture()
+        raw=protocol.activity_manifest_file_sha256(source,snapshots)
+        plan=self.plan();plan["paths"]["activity_manifest"]=source["activity_manifest"]
+        plan["assets"]={source["activity_manifest"]:raw}
+        plan["activity_manifest_identity_sha256"]=source["activity_manifest_sha256"]
+        plan["data_snapshots"]=snapshots
+        protocol.verify_plan_files(plan)
+        # The old assignment deterministically reproduces the server exception.
+        plan["assets"][source["activity_manifest"]]=source["activity_manifest_sha256"]
+        with self.assertRaisesRegex(ValueError,"source changed"):
+            protocol.verify_plan_files(plan)
+
+    def test_activity_content_and_original_file_checks_both_remain_enforced(self):
+        source,snapshots=self.activity_fixture()
+        with self.assertRaisesRegex(ValueError,"content identity"):
+            protocol.activity_manifest_file_sha256(dict(source,activity_manifest_sha256="c"*64),snapshots)
+        path=Path(source["activity_manifest"])
+        payload=protocol.read(path)
+        path.write_text(json.dumps(payload,separators=(",",":")))
+        with self.assertRaisesRegex(ValueError,"original Semantic data snapshot"):
+            protocol.activity_manifest_file_sha256(source,snapshots)
+
     def artifact(self,phase="full"):
         output=self.root/"artifact";output.mkdir()
         plan_path=self.root/"plan.json";protocol.save(plan_path,self.plan())

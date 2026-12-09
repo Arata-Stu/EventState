@@ -63,6 +63,8 @@ bash tools/run_semantic_joint.sh --follow --gpus 0,1,2 \
 
 同一コマンドの再実行は、成功印・plan SHA・全成果物SHAを照合した完成済み工程を再利用する。未完了attemptは保全して新attemptで初期値から再開する。optimizer／状態の途中resumeは行わない。同じtagで予算・LR・精度・元入力が変わった場合は停止する。
 
+2026-12-09の初回起動は、活動manifestのcanonical内容SHAとファイルSHAの混同でplan保存前に停止した（台帳§129）。この不具合は、内容identityと元Semantic snapshotのraw SHAを区別して両方照合するよう修正済み。このtraceだけなら修正を同期して同じコマンドを再実行でき、既存データや出力を削除する必要はない。修正前後でmanifest本体や元学習済み重みは変更しない。
+
 ## 評価と判定
 
 各新checkpointは学習した自身のh headで評価する。公開val2の全native窓を収録先頭から更新し、有効ラベル時刻だけ採点。全体／Q1〜Q5と系列別のpooled confusion、mIoU、car IoU／recall、車→道路を保存する。履歴保持学習モデルは連続／同じheadの毎窓resetを併記し、reset学習モデルは訓練と同じ毎窓resetを主評価とする。
