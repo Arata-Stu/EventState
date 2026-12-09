@@ -1,5 +1,58 @@
 # ScaleEvent に合わせた z/h 蒸留
 
+## 長系列の収容可否を先に測る実装（2026-12-09、実GPU未測定）
+
+ユーザーが「行けるだけ試したい」と発言し、[長系列Stage1 VRAM探索](sequence_memory_probe.md)を実装した。通常joined、R/S逐次backward、逐次＋全ViT block activation checkpointingの3方式を、M3ED共通train3・seed0・FP16・既存T32最終skip E1の同じ初期重み/基本h蒸留から比較する。同じTでは入力tensor/教師hashをそろえ、T内detachなし、clip間の状態値継承と更新間detachを保つ。各Tでbackward/実AdamW成功3更新まで含め、T32から倍増して最大測定T1024、CUDA OOMとの境界を16窓刻みに絞る。全成功時のT1024を最大能力と呼ばず、timeout/hostOOM/数値/データ異常は別の失敗とする。
+
+サーバー起動は `bash tools/probe_sequence_memory.sh --follow --gpus 0,1,2`。空きGPU最大3枚、現試行の実測ETA/JSTとログを表示。新しい重みは保存せず、精度比較用の本学習・Semanticは自動起動しない。各Tの入力は2T/試行で等予算な精度実験ではなく、先にVRAM/速度の現実的な範囲を得るための測定。Macでは軽量検証のみ、実Torch/CUDA・到達T・保持改善は未確認。台帳§133。以下の未実装記述は相談当時の履歴。
+
+## 系列長延長とVRAM：T32の実測ピーク未回収（2026-12-09、相談）
+
+ユーザーはseq lenを伸ばしたいがVRAMが厳しいかを質問。V10032GB×3の記録があり、各条件を別GPUへ配る現行方式では1条件のVRAMが自動的に96GBになるわけではない。T32の実測peakは未回収なのでT64/T128の収容を確定しない。現行ViTは時刻をbatch側へflattenして各画像内attentionを実行し、時間方向T²attentionではない。batch/精度/損失時刻を固定した概算では保存activationはおおむねB×Tに伴い増えるが、重み/optimizer等の固定分があり、総VRAMが必ず2倍/4倍という意味ではない。
+
+Stage1のT32はjoined R1S1で64窓同時・64窓/update、T64の最小R1S1は128窓同時・128窓/update。R/Sを逐次forward/backwardへ変更すればT64でもencoder同時入力は64窓となり、旧T32 joinedと同数へ抑えられる。ただし同じVRAMを保証するものではなく、同じ更新数だと入力予算2倍になる点も比較でそろえる。直近Semantic共同微調整はすでにR/S逐次backwardでT32の主activationは32窓分なので、この軽減を二重に数えない。現runnerはT64未対応で、そのまま引数だけ変えて走るとは案内しない。
+
+encoderも更新する場合はViTのactivation checkpointingで保存activationを再計算へ置き換える方法が候補。[PyTorch公式](https://docs.pytorch.org/docs/2.15/checkpoint.html)。単なるencoder microbatch forwardで全graphを残す方法は一時workspace軽減が主で、保存activation全体はあまり減らない。encoder固定・限定clipのzをno_gradで小分け抽出するLSTM能力対照ならencoderのbackward保存を除けるため、T128等の長系列を検討しやすい。ただしLSTMのBPTT保存量/cuDNN reserveも系列長とともに増え、可否は実測する。
+
+次候補は、同じ精度・損失・実学習対象でT32→64→128の数更新smokeを行い、forwardだけでなくbackwardとAdamW初回state確保まで含むpeak allocated/reservedと時間を測ること。`training.engine`はGPUピークの`gpu_memory_mb`を既に記録するが、今回その値は未受領。jointFT workerには同様のpeak記録を追加する必要がある。これは計画・未実装/未起動であり、Macでは測定しない。
+
+## 空きGPUで次に比較する候補：同じ5秒入力で勾配接続だけを変える（2026-12-09、相談・未採用）
+
+ユーザーはGPUが空いており次の作業を検討したいと発言。現在の主比較§132は保持学習に優位性がなく、既存自然ROI時間別結果も未回収なので、次は観測と能力対照を並行する案とする。以下は未実装の仮条件で、実行コマンドや実行済みrunを意味しない。
+
+| 割当例 | 仮条件ID・条件名（元重みは共通`E1_b12_skip_seq32` E1 Encoder＋LSTM〈h蒸留〉・12層後スキップ） | 調べること |
+| --- | --- | --- |
+| CPU | 保存済みROI・train CE/勾配/αの回収 | 自然の車保持の実際と、学習の進み方 |
+| GPU0 | 元checkpoint/headの同精度評価 | 旧AMP全valとの精度経路差を除いて、共同微調整の前後差を測る |
+| GPU1 | `E1_mem5_full` LSTMのみ・5秒入力・全区間勾配接続 | 遅延後の誤差を初期観測まで返せば、少数clipで保持を学べるか |
+| GPU2 | `E1_mem5_d32` LSTMのみ・同じ5秒入力・32窓detach | 同じ状態値/入力/教師で、長い勾配接続の寄与を調べる |
+
+2学習条件はencoder・既存h-head・残差αを固定し、native nn.LSTMとoutput_projectionだけ更新する。同じ元重み、train clip、入力順、末尾の固定読出し区間のCE、LR/optimizer/update数を使う。両条件とも状態値は全入力にわたり持ち越し、違いは途中detachの有無だけ。低活動5秒の前に認識可能なprefixを置き、prefixを含む全区間へBPTTを接続する条件と、同じ区間の32窓detachを比べる。1秒試験は実装・gradient一致・VRAM校正のsmokeに留める。長い入力と短い入力の比較を主にすると入力数も変わるため、この対照では入力自体は同じにする。
+
+RVTの混合学習でも状態値の持ち越しと勾配切断は区別され、短い系列での学習が成立している。[原論文補足§2.1](https://arxiv.org/html/2212.05598v2)。したがって長BPTTだけを必須条件と前提化せず、対照で確かめる。
+
+少数clipは共通train3内から選び、prefixで元headが対象を認識できることを確認する。学習にも車保持/車なし/退出例を混ぜ、車を常に出す解を防ぐ。未使用train clipと、同じ後半入力で正しいprefix/resetの対照を確認する。全面CEを使う場合も全体lossだけで成功とせず、保持区間のcar recall/車→道路と、退出/非car上car FPを主要な診断指標にする。必要なら車・非車queryの均衡を取る別診断課題を設計できるが、その場合は汎用Semantic性能の比較と区別する。少数trainclipのfit、未使用trainclipの保持/更新、公開valの一般化を分け、既知val失敗ROIを学習・条件選択へ戻さない。
+
+入力のzを限定clipだけ事前抽出し、encoder逆伝播と繰り返し計算を省く案。全trainの巨大cacheを新規作成することは前提にしない。共通予算の案は同じ1,000更新上限で100/300/1,000更新に両条件のfitを確認すること。実VRAM・時間・適したtrain停止区間の存在は事前確認が必要で、所要時間は未推定。完全接続だけ成功すれば長いcredit経路がこの試験で有効、両方成功ならこの課題では短TBPTTでも保持獲得可能、両方失敗なら固定encoder/headの可読性・最適化・更新則も未分離で、LSTM一般を否定しない。いずれも自然val改善とは別の能力対照。現時点で採用・新規実装・GPU実行はしていない。
+
+## LSTMの長期記憶を否定する範囲と、能力対照の候補（2026-12-09、相談・未採用）
+
+ユーザーは§132を受け「LSTMの長期記憶が完全否定されそう」と懸念した。現在確認できたのは、このRGB蒸留済み表現・最終skip読出し・T32/CE追加1,000更新で、保持学習がreset学習を上回らず、既存UCity診断の再帰出力も失敗時間に車支持を維持できないこと。LSTM構造の保持容量、現在の学習で獲得した状態更新、下流headからの意味読み出しを一つの結論にまとめない。一方で失敗を都合よく「評価が悪いだけ」として退けず、現行構成の長時間保持は未達として記録する。
+
+コードではStreamの状態値は系列内で持ち越す一方、`train_m3ed_semantic_joint.py` と `joint_training.branch_backward` はclip境界でdetachし、最大32窓内の誤差を返す。40ms窓なら約1.28秒で、10–20秒後の誤りから最初の観測・書込みへ直接の勾配は届かない。ただし短TBPTTでも共有重みで長保持を学べる可能性はあり、この点だけを失敗原因と断定しない。RVTはGen1で21×50msの系列を使い、§5では無イベント中にも部分的検出を維持する一方で記憶が減衰することを認める。[RVT原論文§4.1・§5](https://arxiv.org/html/2212.05598v2)。従ってRVTの検出性能を数十秒の無劣化保持の保証とは扱わない。
+
+次の優先は既に保存した自然ROI時間別結果・train CEの回収。追加学習をする場合の小さい能力対照として、encoderと既存h-headを固定しLSTMだけを更新し、最初に認識できた対象が1秒/5秒後に低活動となる短いtrain内clipに意図的にfitできるかを調べる案がある。LSTMの書込みから遅延後の読出しまで勾配を接続し、encoder逆伝播を省いて計算負担を抑える。ただし固定head自体の制約と長BPTTのVRAM増加を残すため、20秒の実行可能性や成功は未保証。
+
+車ありclipだけの端点教師では車/場所priorの暗記で解けるため、車なし・退出・同じ後半入力に対する正しいprefix/resetの対照を含める。人工zero/repeatや異なるprefixの介入を使うなら、機構の能力対照として自然性能の評価と分離する。少数trainclipへのfit→未使用trainclipの保持/更新→公開valの順で確認し、既知val失敗ROIを学習や条件選択へ戻さない。fitできれば自然分布へ一般化できるか、fitできなければ最適化・観測可能性・固定読出し・更新則のどこが制約かを絞る。いずれもLSTM一般の可否の証明にはしない。今後の研究は、過去に観測した対象を自然低活動中も維持し、退出時には更新できる条件を明らかにすることに置く。この能力対照は相談時の提案で、採用・実装・起動していない。
+
+## Semantic共同微調整の数値：保持学習の優位性なし（2026-12-09受領）
+
+[台帳§132](experiment_results.md#132-semantic共同微調整の数値保持学習はreset学習を上回らず2026-12-09)、[全30値と独立丸め](evaluation_records/20261209_semantic_joint_semantic_received.json)。M3ED公開val2、seed0、FP32学習・同じ評価経路のkeep/reset2モデル。keep学習連続37.654/Q1 26.450%、同head毎窓reset37.552/26.365%、reset学習毎窓reset38.209/27.250%。報告された同head履歴差+0.101/+0.084pt、主比較−0.555/−0.801ptで、この設定を保持学習の改善策として採用する根拠は得られなかった。Q2/Q3は主比較+0.009/+0.052ptで、他の4群は負。統計的な有意差や同等性は単seedの表示値だけから主張しない。
+
+同じ毎窓reset推論でのkeep学習−reset学習も、表示値差で全体−0.657/Q1−0.885pt、全6群が負。これは推論時の履歴有無だけで主比較の差を説明できないことを示すが、keep学習モデルのreset推論には状態分布のずれがあり、encoderの空間能力劣化や内部記憶消失への原因確定はできない。旧T32凍結全体38.641/Q1 27.999%はbackbone AMP評価、今回全valはFP32backboneなので学習前後の対照にはしない。次は追加学習より、既存自然ROIの時間別車recall/車→道路/recovery FPとtrain CE・勾配・αを確認する。自然区間の旧レビューは今回と同じFP32 backbone方式で比較しやすいが、対象時刻/GT/支持・headは別途照合する。
+
+2026-12-09追記：FP32共同微調整の親最終正常終了ログを受領。`outputs/semantic_joint_20261209_fp32/summary.json` まで両smoke/full/evaluationと比較照合が完了したログで、cuDNN修正後の実GPU学習・評価が終了した段階に進んだ。台帳§131。数値/実予算raw JSONは未受領なので、Semantic CE共同更新で精度・保持が改善したとはまだ判定しない。次はkeep学習連続／同head毎窓reset／reset学習毎窓resetの全体・Q1〜Q5、自然ROI時間別認識と偽残存を回収する。完了学習の再起動は不要。以下の失敗・未起動の記述はそれぞれ当時の履歴。
+
 2026-12-09追記：共同微調整は初回SHA修正後にsmokeへ到達したが、子workerのcuDNN LSTM backward例外を受領。本学習/評価は未到達。原因の全体eval設定を修正し、併せて記録済みV100構成に合わせ既定FP32、実nn.LSTMだけdropout0のtrain mode（encoder/head eval・全3group勾配有効）へ修正した。再実行は旧planを上書きせず `bash tools/run_semantic_joint.sh --follow --gpus 0,1,2 --precision fp32 --tag 20261209_fp32`。集計先は `outputs/semantic_joint_20261209_fp32/summary.json`。学習予算と主評価は同じ。台帳§130と[現在の実行手順](semantic_joint_finetuning.md)を参照。以下のBF16既定・全体eval/未起動は実装当時の記録。
 
 ## Semantic CEの共同微調整を実装：履歴保持／毎窓resetを等予算比較（2026-12-09）

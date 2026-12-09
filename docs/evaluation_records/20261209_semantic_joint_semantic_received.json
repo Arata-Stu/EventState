@@ -1,0 +1,157 @@
+{
+  "received_date_jst": "2026-12-09",
+  "study": "semantic_joint",
+  "dataset": "m3ed",
+  "seed": 0,
+  "split": "m3ed_semantic_common_v1 train3/public val2",
+  "label_source": "InternImage pseudo-labels mapped to DSEC-11",
+  "source": "E1_b12_skip_seq32",
+  "source_model": "E1 Encoder＋LSTM（h蒸留）・12層後1個スキップT32",
+  "conditions": {
+    "E1_b12_skip_semft_keep": "E1 Encoder＋LSTM（h蒸留）・12層後スキップ・Semantic共同微調整（履歴保持）",
+    "E1_b12_skip_semft_reset": "E1 Encoder＋LSTM（h蒸留）・12層後スキップ・Semantic共同微調整（毎窓リセット）"
+  },
+  "server_root": "/home/iASL/Arata_repo/EventState",
+  "summary": "/home/iASL/Arata_repo/EventState/outputs/semantic_joint_20261209_fp32/summary.json",
+  "protocol": {
+    "training_precision": "fp32",
+    "evaluation": "FP32 backbone; feature FP16 round then FP32; FP16 AMP h head",
+    "sequence_length": 32,
+    "random_batch_size": 1,
+    "stream_batch_size": 1,
+    "frames_per_update": 64,
+    "planned_smoke_steps_per_arm": 3,
+    "planned_full_steps_per_arm": 1000,
+    "planned_full_frames_per_arm": 64000,
+    "objective": "Semantic CE only",
+    "updated_groups": [
+      "encoder",
+      "temporal",
+      "h-head"
+    ],
+    "selection": "fixed final update"
+  },
+  "provided_values": {
+    "keep_train_keep_percent": {
+      "all": 37.654,
+      "p00_20": 26.45,
+      "p20_40": 48.289,
+      "p40_60": 51.008,
+      "p60_80": 49.758,
+      "p80_100": 48.689
+    },
+    "keep_train_reset_percent": {
+      "all": 37.552,
+      "p00_20": 26.365,
+      "p20_40": 48.064,
+      "p40_60": 50.704,
+      "p60_80": 49.53,
+      "p80_100": 48.621
+    },
+    "reset_train_reset_percent": {
+      "all": 38.209,
+      "p00_20": 27.25,
+      "p20_40": 48.279,
+      "p40_60": 50.956,
+      "p60_80": 50.087,
+      "p80_100": 48.939
+    },
+    "history_gain_pp": {
+      "all": 0.101,
+      "p00_20": 0.084,
+      "p20_40": 0.224,
+      "p40_60": 0.304,
+      "p60_80": 0.228,
+      "p80_100": 0.069
+    },
+    "keep_vs_reset_training_pp": {
+      "all": -0.555,
+      "p00_20": -0.801,
+      "p20_40": 0.009,
+      "p40_60": 0.052,
+      "p60_80": -0.329,
+      "p80_100": -0.25
+    }
+  },
+  "provided_display_strings": {
+    "keep_train_keep_percent": {
+      "all": "37.654",
+      "p00_20": "26.450",
+      "p20_40": "48.289",
+      "p40_60": "51.008",
+      "p60_80": "49.758",
+      "p80_100": "48.689"
+    },
+    "keep_train_reset_percent": {
+      "all": "37.552",
+      "p00_20": "26.365",
+      "p20_40": "48.064",
+      "p40_60": "50.704",
+      "p60_80": "49.530",
+      "p80_100": "48.621"
+    },
+    "reset_train_reset_percent": {
+      "all": "38.209",
+      "p00_20": "27.250",
+      "p20_40": "48.279",
+      "p40_60": "50.956",
+      "p60_80": "50.087",
+      "p80_100": "48.939"
+    },
+    "history_gain_pp": {
+      "all": "0.101",
+      "p00_20": "0.084",
+      "p20_40": "0.224",
+      "p40_60": "0.304",
+      "p60_80": "0.228",
+      "p80_100": "0.069"
+    },
+    "keep_vs_reset_training_pp": {
+      "all": "-0.555",
+      "p00_20": "-0.801",
+      "p20_40": "0.009",
+      "p40_60": "0.052",
+      "p60_80": "-0.329",
+      "p80_100": "-0.250"
+    }
+  },
+  "derived_from_displayed_values": {
+    "history_gain_from_displayed_scores_pp": {
+      "all": 0.102,
+      "p00_20": 0.085,
+      "p20_40": 0.225,
+      "p40_60": 0.304,
+      "p60_80": 0.228,
+      "p80_100": 0.068
+    },
+    "keep_vs_reset_training_from_displayed_scores_pp": {
+      "all": -0.555,
+      "p00_20": -0.8,
+      "p20_40": 0.01,
+      "p40_60": 0.052,
+      "p60_80": -0.329,
+      "p80_100": -0.25
+    },
+    "keep_vs_reset_training_under_same_reset_inference_pp": {
+      "all": -0.657,
+      "p00_20": -0.885,
+      "p20_40": -0.215,
+      "p40_60": -0.252,
+      "p60_80": -0.557,
+      "p80_100": -0.318
+    }
+  },
+  "rounding_policy": "Keep reported differences unchanged; scores and differences were rounded independently; up to 0.001 pp discrepancy observed",
+  "raw_summary_received": false,
+  "actual_budget_values_received": false,
+  "training_loss_values_received": false,
+  "local_independent_weight_or_support_hash_verification": false,
+  "natural_episode_values_received": false,
+  "interpretation": {
+    "primary": "No keep-training advantage in this setting: overall -0.555 pp / Q1 -0.801 pp versus reset-trained reset inference",
+    "same_head_history": "Positive but small: overall +0.101 pp / Q1 +0.084 pp",
+    "same_reset_comparison": "Keep-trained lower in all groups; reset inference also changes its trained state distribution",
+    "previous_full_frozen_comparison": "Backbone evaluation precision differs; not a matched pre-finetuning baseline",
+    "next": "Read already saved natural ROI elapsed bins, car-to-road and recovery false positives plus training CE/gradient/alpha before new training"
+  }
+}

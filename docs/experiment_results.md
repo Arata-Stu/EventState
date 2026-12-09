@@ -3718,3 +3718,50 @@ M3ED共通train3のみで更新、公開val2評価、InternImage由来11クラ�
 実production PatchwiseLSTMを使うCPU keep/reset2caseとCUDA/cuDNN1caseを追加し、小さいLinear再帰だけだったテスト範囲を補う。CUDAケースは起動前CPUテストではskipし、実GPUで別確認する。親ログにはworker失敗時の子ログ末尾60行を出すようにし、次の例外原因を親ログだけでも読める形にした。Macで軽量43件・構文を確認、追加Torch/CUDA数値テストと修正後のサーバー通過は未確認。
 
 今回の失敗はexecute内で、旧planは保存済み。実装SHA・精度・module modeが変わるので旧planを上書きせず、新tag `20261209_fp32` で両armを同じ初期値から実行する。コマンドは `bash tools/run_semantic_joint.sh --follow --gpus 0,1,2 --precision fp32 --tag 20261209_fp32`、集計先 `outputs/semantic_joint_20261209_fp32/summary.json`。旧ログ/partialは保持する。今回のcuDNN例外の原因は確定したが、修正後のサーバーsmoke通過・本学習精度は未確認。
+
+## 131. Semantic共同微調整・履歴保持／毎窓resetの全工程正常終了ログ（2026-12-09）
+
+ユーザーからkeep評価完了と `Completed matched Semantic joint fine-tuning: /home/iASL/Arata_repo/EventState/outputs/semantic_joint_20261209_fp32/summary.json` を受領。[受領ログ・確認境界](evaluation_records/20261209_semantic_joint_completion_received.json)。対象は `E1_b12_skip_semft_keep` E1 Encoder＋LSTM（h蒸留）・12層後スキップ・Semantic共同微調整（履歴保持）と、`E1_b12_skip_semft_reset` 同毎窓リセット。M3ED共通train3で更新・公開val2で評価、InternImage由来11クラス疑似ラベル、seed0、同じT32追加1万更新済みcheckpoint/h-head初期値。案内した予算はFP32・smoke各3更新→初期値へ戻して本学習各1,000更新/64,000窓。raw summary未受領なので実更新数・入力数の表示値は次の回収で確認する。
+
+現行実装でこの親終了メッセージは、起動前CPUテスト、両smoke、両本学習、両全val/自然区間評価、親summary照合、status completeと親_SUCCESS保存後だけ出る。学習の同一初期値・スケジュール・実入力tensor・ラベル/支持hash、成功更新＝optimizer試行＝予定更新と64窓/update、各arm自身の最終重み/headと評価の対応、3readoutの全val時刻・ラベル・活動群・画素支持の4hash一致を要求する。従ってkeepのworker単独完了ではなく、全工程の正常終了ログとして記録する。ただしこちらが生JSON/hash/完了印を直接取得・再計算したわけではない。
+
+keep評価は `/home/iASL/Arata_repo/EventState/outputs/semantic_joint_20261209_fp32/evaluation/keep/attempt-1a96cd3b41cd40fa924de4fd57c42b7d/report.json`、workerログ `logs/evaluation-649ca94afd6f41aab3e0647b0e7b3b66/evaluation_keep.log`。同じ行の複数表示から追加ジョブが走ったとは数えない。CUDA専用fixtureはCPU起動前テストではskipする設計だが、実GPUの共同学習/backwardと評価は正常終了メッセージへ到達した。未受領の精度、所要時間、VRAM、学習lossや勾配値は補わない。
+
+次はsummaryから全体・Q1〜Q5のkeep学習連続／同じhead毎窓reset／reset学習毎窓resetと2種類の差を表示し、自然低活動の固定ROI・経過時間別車認識/偽残存も確認する。タスク適応の成功や記憶改善は数値を見て判定する。今回の終了に新z専用headやDepth/Detectionの微調整は含まれない。完了済みの学習・推論を再実行せず、保存済みJSONを読む。
+
+## 132. Semantic共同微調整の数値：保持学習はreset学習を上回らず（2026-12-09）
+
+ユーザーが§131のsummaryから表示した、3readoutのmIoU18値と2比較の差12値を受領。[全受領値・表示文字列・派生差](evaluation_records/20261209_semantic_joint_semantic_received.json)。条件は `E1_b12_skip_semft_keep` E1 Encoder＋LSTM（h蒸留）・12層後スキップ・Semantic共同微調整（履歴保持）と、`E1_b12_skip_semft_reset` 同毎窓リセット。両者同じT32追加1万更新済みcheckpoint/h-headから、M3ED共通train3だけでencoder＋LSTM＋headをSemantic CE共同更新し、公開val2・InternImage由来11クラス疑似ラベルで評価。seed0、FP32学習、T32 Random1＋Stream1/64窓/update、smoke各3→共通初期値から各1,000更新/64,000窓の案内条件。実予算の表示値・raw summary・CE曲線・勾配・αは今回未受領。
+
+出力は `/home/iASL/Arata_repo/EventState/outputs/semantic_joint_20261209_fp32/summary.json`。同じFP32 backbone→特徴FP16丸め→h head AMP経路を全3readoutへ適用し、親正常終了ログでは入力・ラベル・予算・評価support照合まで通過している。こちらが生JSON/hashを直接取得して再照合したわけではない。
+
+| 条件ID・評価 | 全体 | Q1 | Q2 | Q3 | Q4 | Q5 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `E1_b12_skip_semft_keep` 保持学習・連続推論 mIoU% | 37.654 | 26.450 | 48.289 | 51.008 | 49.758 | 48.689 |
+| `E1_b12_skip_semft_keep` 同じhead・毎窓reset mIoU% | 37.552 | 26.365 | 48.064 | 50.704 | 49.530 | 48.621 |
+| `E1_b12_skip_semft_reset` reset学習・毎窓reset mIoU% | 38.209 | 27.250 | 48.279 | 50.956 | 50.087 | 48.939 |
+| 保持学習モデル内：連続−毎窓reset (pt) | +0.101 | +0.084 | +0.224 | +0.304 | +0.228 | +0.069 |
+| 保持学習連続−reset学習reset (pt) | −0.555 | −0.801 | +0.009 | +0.052 | −0.329 | −0.250 |
+
+提供された差は未丸め値から別途丸めた値として保存する。表示スコアを減算した履歴差は0.102/0.085/0.225/0.304/0.228/0.068pt、主比較は−0.555/−0.800/+0.010/+0.052/−0.329/−0.250ptとなるが、最大0.001ptの独立丸めのずれであり、提供差を再計算値で上書きしない。
+
+表示値から同じ毎窓reset推論で2学習モデルを比較すると、保持学習−reset学習は全体−0.657/Q1−0.885/Q2−0.215/Q3−0.252/Q4−0.557/Q5−0.318ptで全群負。保持学習モデルへ連続履歴を戻す利益が、全体+0.101/Q1+0.084ptにとどまり、主比較の全体−0.555/Q1−0.801ptを解消しない。ただし同一モデル内のreset介入と、別の学習済み重み/head間の比較は別であり、保持学習にとってreset推論は状態分布の変化を含む。この差をencoderの空間表現の劣化や内部cellの情報消失へ直接帰属しない。
+
+解釈：今回の単seed・同構造・各1,000更新・CEのみの設定では、履歴を使って共同微調整することの主評価上の優位性は確認できなかった。全体とQ1はreset学習モデルが高く、Q2/Q3の保持学習側差は+0.009/+0.052pt。有意差なしや一般的な同等性の統計判定はしていない。reset学習も同じLSTMを毎窓初期化して使うので、LSTMなしencoderやz専用headとの比較ではない。
+
+旧§125 T32凍結h全体38.641/Q1 27.999%との見かけの差は−0.987/−1.549ptだが、旧全val feature cacheではbackboneもAMP、今回評価はFP32 backboneという違いがある。これをCE微調整そのものによる悪化量とは扱わず、厳密な学習前後比較には同じ評価経路で元重み/headを採点する必要がある。自然ROI・時間別車認識の今回値はまだ未受領で、特定の前方車保持まで失敗したとはこの表だけで断定しない。
+
+次は新しい学習条件を増やす前に、保存済み自然2区間の前方車ROI、とくに開始5–20秒のcar recall/車→道路・recovery非car上car FPを旧FP32レビューと照合し、train CE曲線・実更新/勾配・αを確認する。局所改善があるか、適応不足/過適応/読出し・状態更新の問題かを絞る。今回新しいGPU処理や学習は起動していない。
+
+
+## 133. 長系列Stage1のVRAM探索を実装（2026-12-09、実測前）
+
+ユーザーが系列長を伸ばせるところまで試したいと希望。精度結果の受領ではなく、実行可能な資源測定を追加した記録。[実行手順・制約](sequence_memory_probe.md)。出力 `outputs/sequence_memory_probe_20261209/summary.json`、ログ同名 `.log`、seed0、M3ED共通train3のみ。公開val2は使用しない。
+
+元 `outputs/stage1_sequence_length_full_20261208/m3ed_E1_b12_skip_seq32_w1/checkpoints/step_00010000.pt` のE1 Encoder＋LSTM（h蒸留）・12層後スキップを同じ初期値として、`joined` R/S同時計算、`separate` R/S逐次、`checkpoint_separate` R/S逐次＋ViT再計算の3測定IDを使う。既存完了plan/receipt/重み/正規化/教師metadataと実装を照合、model-only strict load・fresh optimizer/scaler/state/RNG。encoder/LSTM/h-projector全更新・基本h RGB蒸留・FP16、R1＋S1・2T窓/試行・T内detachなし、Stream状態値は継承しoptimizer境界でgraph detach。同じTでは共通native joined loaderを使い、実イベント/教師tensorとclockの共通試行prefix hashを照合する。
+
+既定T32→64→128→256→512→1024、明示CUDA OOM後に16窓刻みで二分探索。各 `(方式,T)` を別プロセスで3成功AdamW更新まで測り、AMP skipは最大12試行内で別記録。encoder/LSTM勾配、各groupのAdamW state、非zero detached状態持越しを検査する。forward/backwardとAdam初回state確保まで含めてpeak allocated/reserved・GPU型/容量/空き/UUID・時間/速度・入力証拠を記録。timeout30分、一般数値/データ異常、hostOOM/exit137をCUDA容量上限に使わず、自分のworkerプロセス群だけ回収する。元重み保存/上書きなし、成功測定はhash照合再利用、partialは保全する。
+
+サーバーCPU数値/プロセス回収テスト→空きGPU最大3枚で並列探索、ライブログと現試行だけの実測ETA/JST。全体終了見込みはadaptive探索のため未確定。全成功なら「測定上限まで成功」で、最大収容長や本学習完走を保証しない。T増大時は入力数も増えるので、これは等予算な精度比較ではない。本学習/Semanticは自動起動しない。MacではTorchを実行せず構文/stdlib検証のみ。実サーバー数値テスト、CUDA収容長/速度・新しい精度結果は未確認。
+
+検証：今回追加のstdlib25件（探索/成果物/GPU予約14、checkpoint6、プロセス回収5）、既存sequence-length9・Semantic joint16件の計50件が成功。プロセス回収5件はMac sandboxのprocess照会制限を避け、fixture自身の子プロセスだけを対象にsandbox外で実施。新規Python11ファイルAST・shell構文・Torch不要plan表示を確認。Torch数値fixtureはサーバーの起動時実行に残しており、これらの軽量成功を実GPU通過とは扱わない。

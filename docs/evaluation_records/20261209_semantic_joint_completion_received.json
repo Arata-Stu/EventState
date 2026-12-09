@@ -1,0 +1,41 @@
+{
+  "received_date_jst": "2026-12-09",
+  "study": "semantic_joint",
+  "dataset": "m3ed",
+  "seed": 0,
+  "split": "m3ed_semantic_common_v1 train3/public val2",
+  "label_source": "InternImage pseudo-labels mapped to DSEC-11",
+  "source": "E1_b12_skip_seq32",
+  "conditions": [
+    {
+      "id": "E1_b12_skip_semft_keep",
+      "name": "E1 Encoder＋LSTM（h蒸留）・12層後スキップ・Semantic共同微調整（履歴保持）"
+    },
+    {
+      "id": "E1_b12_skip_semft_reset",
+      "name": "E1 Encoder＋LSTM（h蒸留）・12層後スキップ・Semantic共同微調整（毎窓リセット）"
+    }
+  ],
+  "planned_recipe": {
+    "precision": "fp32",
+    "smoke_steps_per_arm": 3,
+    "full_steps_per_arm": 1000,
+    "frames_per_update": 64,
+    "full_frames_per_arm": 64000
+  },
+  "server_root": "/home/iASL/Arata_repo/EventState",
+  "output": "/home/iASL/Arata_repo/EventState/outputs/semantic_joint_20261209_fp32",
+  "summary": "/home/iASL/Arata_repo/EventState/outputs/semantic_joint_20261209_fp32/summary.json",
+  "keep_report": "/home/iASL/Arata_repo/EventState/outputs/semantic_joint_20261209_fp32/evaluation/keep/attempt-1a96cd3b41cd40fa924de4fd57c42b7d/report.json",
+  "keep_log": "/home/iASL/Arata_repo/EventState/outputs/semantic_joint_20261209_fp32/logs/evaluation-649ca94afd6f41aab3e0647b0e7b3b66/evaluation_keep.log",
+  "received_final_line": "Completed matched Semantic joint fine-tuning: /home/iASL/Arata_repo/EventState/outputs/semantic_joint_20261209_fp32/summary.json",
+  "completion_basis": "Received parent final success message; current code emits it only after both arms smoke/full/evaluation and final budget/support checks",
+  "raw_summary_received": false,
+  "source_weights_or_receipts_rehashed_locally": false,
+  "actual_budget_values_received": false,
+  "accuracy_values_received": false,
+  "memory_improvement_determined": false,
+  "wall_time_received": false,
+  "vram_received": false,
+  "next_action": "Read saved summary to compare all/Q1-Q5 three readouts and natural episode/ROI metrics; no training rerun"
+}
