@@ -1,5 +1,9 @@
 # ScaleEvent に合わせた z/h 蒸留
 
+2026-12-09完了ログ受領：3方式とも16窓刻みの境界へ到達。joined成功64/OOM80、separate128/OOM144、逐次＋ViT checkpoint592/OOM608（最大成功時allocated29.54/reserved31.04GiB）。親normal completion、台帳§136参照。次の本学習候補は余裕を取るT512だが未採用・未実装・未起動。今回は少数更新VRAM探索の完了で、精度/保持改善や本学習完走を意味しない。以下の途中/未完了記述は当時の履歴。
+
+2026-12-09 21:11 JSTログ受領：修正版はサーバーCPU63件/18subtestsを通過し旧測定15件を再利用。T160はCUDA OOMとして保存、T1024は旧loader例外を通過してGPU計算開始phaseへ到達（成功は未確認）。次のT144はT1024試行終了後の予定。停止/再起動不要。台帳§135参照。以下の未再開記述は当時の履歴。
+
 ## VRAM実測：ViT再計算でT512まで到達、T1024のloader停止を修正（2026-12-09）
 
 台帳§134。M3ED共通train3・seed0・FP16のencoder/LSTM/h-projector共同RGB h蒸留で、通常joinedは成功T64/OOM80、R/S逐次は成功T128/OOM192、逐次＋ViT checkpointは成功T512/まだOOM未観測。後者のpeak allocated/reservedは25.59/28.16GiB。各成功は3更新の資源測定で、本学習・精度・自然低活動中の記憶獲得は未検証。T1024はVRAMではなく、短い系列を2Streamへ割るsource前提によりGPU学習前のloader構築で失敗した。長Tのfullclip数に応じ全profile共通2→1分割へfallbackし、旧成功測定を照合して新tagへ再利用する修正。詳細/コマンドは [長系列VRAM探索](sequence_memory_probe.md)。修正後の実GPU再開は未確認。以下の未測定記述は初回実装当時の履歴。

@@ -1,0 +1,71 @@
+{
+  "received_date_jst": "2026-12-09",
+  "source": "user pasted mixed terminal output",
+  "raw_log": "docs/evaluation_records/20261209_sequence_memory_streamfix_progress_received.txt",
+  "raw_log_sha256": "711c1d44da388435a69c04627c89125e3b02dca90b42ff44b3553f96e8baf99e",
+  "output_root": "/home/iASL/Arata_repo/EventState/outputs/sequence_memory_probe_20261209_streamfix",
+  "launcher_pid": 3251829,
+  "last_snapshot_jst": "12/09 21:11 JST",
+  "parent_phase": "measuring",
+  "protocol_context": {
+    "dataset": "M3ED",
+    "seed": 0,
+    "split": "common train3; no validation inputs",
+    "condition": "E1_b12_skip_seq32 E1 Encoder＋LSTM（h蒸留）・12層後スキップ",
+    "precision": "fp16",
+    "successful_steps_per_trial": 3,
+    "max_attempts": 12,
+    "provenance": "fixed runner contract; raw plan/results not received"
+  },
+  "server_preflight": {
+    "passed": 63,
+    "subtests_passed": 18,
+    "seconds": 14.52
+  },
+  "reused_measurements": {
+    "joined": 5,
+    "separate": 5,
+    "checkpoint_separate": 5
+  },
+  "new_dispatch": "logs/round-915e9111b8a143798adc8cc1e9749c34",
+  "observations": {
+    "joined": {
+      "largest_tested_successful_length": 64,
+      "smallest_observed_oom_length": 80,
+      "termination": "observed_oom_bracket",
+      "peak_allocated_gib_display": "26.00",
+      "peak_reserved_gib_display": "26.49",
+      "provenance": "reused results"
+    },
+    "separate": {
+      "largest_tested_successful_length": 128,
+      "smallest_observed_oom_length": 160,
+      "next_length": 144,
+      "T160_status": "oom; parent accepted completed capacity measurement",
+      "peak_allocated_gib_display": "26.25",
+      "peak_reserved_gib_display": "26.51",
+      "peak_provenance": "successful T128; not T160",
+      "T160_allocator": {
+        "attempted_allocation_bytes": 218103808,
+        "free_bytes": 3670016,
+        "total_bytes": 34072559616
+      }
+    },
+    "checkpoint_separate": {
+      "largest_tested_successful_length": 512,
+      "smallest_observed_oom_length": null,
+      "T1024_phase": "forward/backward/AdamW memory measurement",
+      "T1024_status": "measurement entered; successful forward/backward/update not yet confirmed",
+      "peak_allocated_gib_display": "25.59",
+      "peak_reserved_gib_display": "28.16",
+      "peak_provenance": "reused successful T512; not T1024"
+    }
+  },
+  "interpretation": [
+    "The leading 20:54 old round/attempt traceback is mixed old output, not evidence of another failure in the new dispatch.",
+    "T1024 passed native data-loader/runtime construction that previously failed.",
+    "The measurement phase is written before the actual step; T1024 success is not established.",
+    "T144 is the next planned length; round-based scheduler waits for T1024 trial completion before launching the next round.",
+    "No final parent completion or new accuracy result was received."
+  ]
+}

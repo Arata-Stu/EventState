@@ -1,0 +1,75 @@
+{
+  "received_date_jst": "2026-12-09",
+  "source": "user-pasted server terminal transcript; raw summary JSON not received",
+  "study": "sequence_memory_probe",
+  "tag": "20261209_streamfix",
+  "launcher_pid": 3256672,
+  "output_root": "/home/iASL/Arata_repo/EventState/outputs/sequence_memory_probe_20261209_streamfix",
+  "summary": "/home/iASL/Arata_repo/EventState/outputs/sequence_memory_probe_20261209_streamfix/summary.json",
+  "completion_line": "Completed sequence memory probe: /home/iASL/Arata_repo/EventState/outputs/sequence_memory_probe_20261209_streamfix/summary.json",
+  "parent_phase": "complete",
+  "server_preflight": {
+    "passed": 63,
+    "subtests_passed": 18,
+    "seconds": 14.54
+  },
+  "legacy_reuse_counts": {
+    "joined": 5,
+    "separate": 5,
+    "checkpoint_separate": 5
+  },
+  "protocol_context": {
+    "dataset": "M3ED",
+    "split": "common train3 only; no validation inputs",
+    "seed": 0,
+    "source_condition": "E1_b12_skip_seq32 E1 Encoder＋LSTM（h蒸留）・12層後スキップ",
+    "precision": "fp16",
+    "successful_updates_per_trial": 3,
+    "max_attempts_per_trial": 12,
+    "random_batch_size": 1,
+    "stream_batch_size": 1,
+    "frames_per_update": "2*T",
+    "gradient_horizon": "no in-clip detach; detached state carry between optimizer updates",
+    "provenance": "fixed verified runner contract; no actual per-trial counters shown in pasted output"
+  },
+  "results": {
+    "joined": {
+      "label": "E1 Encoder＋LSTM（h蒸留）・12層後スキップ・R/S同時計算",
+      "largest_tested_successful_length": 64,
+      "smallest_observed_oom_length": 80,
+      "termination": "observed_oom_bracket",
+      "peak_allocated_gib_display": "26.00",
+      "peak_reserved_gib_display": "26.49"
+    },
+    "separate": {
+      "label": "E1 Encoder＋LSTM（h蒸留）・12層後スキップ・R/S逐次計算",
+      "largest_tested_successful_length": 128,
+      "smallest_observed_oom_length": 144,
+      "termination": "observed_oom_bracket",
+      "peak_allocated_gib_display": "26.25",
+      "peak_reserved_gib_display": "26.51"
+    },
+    "checkpoint_separate": {
+      "label": "E1 Encoder＋LSTM（h蒸留）・12層後スキップ・R/S逐次＋ViT再計算",
+      "largest_tested_successful_length": 592,
+      "smallest_observed_oom_length": 608,
+      "termination": "observed_oom_bracket",
+      "peak_allocated_gib_display": "29.54",
+      "peak_reserved_gib_display": "31.04"
+    }
+  },
+  "limits": [
+    "Log confirms parent normal completion; raw plan/result/manifest/SHA/marker files not directly read.",
+    "Bounds are observations on a 16-window grid, not the exact untested continuous maximum.",
+    "Peak GiB values are rounded displays at each largest successful T.",
+    "No measured training speed or per-window timing supplied; no conversion to seconds.",
+    "Disposable few-update resource probe; no full-length Stage 1 checkpoint or new downstream accuracy produced."
+  ],
+  "proposal": {
+    "sequence_length": 512,
+    "execution": "separate plus ViT activation checkpointing",
+    "reason": "below observed 592/608 boundary; T512 earlier displayed allocated25.59/reserved28.16GiB",
+    "status": "candidate only; no new full-training implementation or launch",
+    "budget_note": "T32 R1S1=64 windows/update; T512 R1S1=1024 windows/update, so equal updates change input budget16x"
+  }
+}

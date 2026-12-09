@@ -1,0 +1,75 @@
+ cd /home/iASL/Arata_repo/EventState &&
+git pull --ff-only &&
+bash tools/probe_sequence_memory.sh --follow --gpus 0,1,2 \
+  --tag 20261209_streamfix \
+  --reuse-from /home/iASL/Arata_repo/EventState/outputs/sequence_memory_probe_20261209
+Already up to date.
+PID=3251829  log=/home/iASL/Arata_repo/EventState/outputs/sequence_memory_probe_20261209_streamfix.log  (Ctrl+Cでログ表示を終了、学習は継続)
+12/09 20:54 JST 系列長VRAM探索：measuring（並列上限3 GPU）
+  joined E1 Encoder＋LSTM（h蒸留）・12層後スキップ・R/S同時計算 | 成功最大T=64 OOM最小T=80 | observed_oom_bracket | peak allocated/reserved=26.00/26.49 GiB
+  separate E1 Encoder＋LSTM（h蒸留）・12層後スキップ・R/S逐次計算 | 成功最大T=128 OOM最小T=192 | 次T=160 | peak allocated/reserved=26.25/26.51 GiB
+  checkpoint_separate E1 Encoder＋LSTM（h蒸留）・12層後スキップ・R/S逐次＋ViT再計算 | 成功最大T=512 OOM最小T=None | 次T=1024 | peak allocated/reserved=25.59/28.16 GiB
+  separate_T160 | GPU待ち／入力読込中
+  checkpoint_separate_T1024 | GPU待ち／入力読込中
+  全体終了時刻は未確定：次のT・OOM境界は測定後に決定。GPU待ちは見積もり外。
+[separate_T160] GPU 0 | separate E1 Encoder＋LSTM（h蒸留）・12層後スキップ・R/S逐次計算 | validating real training inputs | log: /home/iASL/Arata_repo/EventState/outputs/sequence_memory_probe_20261209/logs/round-2e891cb35dad4d6899fbeb008abfbeb3/separate_T160.log
+[checkpoint_separate_T1024] GPU 1 | checkpoint_separate E1 Encoder＋LSTM（h蒸留）・12層後スキップ・R/S逐次＋ViT再計算 | validating real training inputs | log: /home/iASL/Arata_repo/EventState/outputs/sequence_memory_probe_20261209/logs/round-2e891cb35dad4d6899fbeb008abfbeb3/checkpoint_separate_T1024.log
+[separate_T160] GPU 0 | separate E1 Encoder＋LSTM（h蒸留）・12層後スキップ・R/S逐次計算 | [cache-contract] split=train complete
+[checkpoint_separate_T1024] GPU 1 | checkpoint_separate E1 Encoder＋LSTM（h蒸留）・12層後スキップ・R/S逐次＋ViT再計算 | [cache-contract] split=train complete
+[checkpoint_separate_T1024] GPU 1 | checkpoint_separate E1 Encoder＋LSTM（h蒸留）・12層後スキップ・R/S逐次＋ViT再計算 | error | log: /home/iASL/Arata_repo/EventState/outputs/sequence_memory_probe_20261209/logs/round-2e891cb35dad4d6899fbeb008abfbeb3/checkpoint_separate_T1024.log
+[checkpoint_separate_T1024] GPU 1 | checkpoint_separate E1 Encoder＋LSTM（h蒸留）・12層後スキップ・R/S逐次＋ViT再計算 | RuntimeError: Sequence-memory probe failed; see /home/iASL/Arata_repo/EventState/outputs/sequence_memory_probe_20261209/trials/checkpoint_separate/T01024/attempt-4ea045a2264b49ce895af8df8af583a6/traceback.txt
+Worker log: /home/iASL/Arata_repo/EventState/outputs/sequence_memory_probe_20261209/logs/round-2e891cb35dad4d6899fbeb008abfbeb3/checkpoint_separate_T1024.log
+[cache-contract] split=train: validating 3 teacher manifests
+[cache-contract] split=train sequence=car_urban_day_penno_big_loop (1/3)
+[cache-contract] split=train sequence=car_urban_day_penno_small_loop (2/3)
+[cache-contract] split=train sequence=car_urban_day_city_hall (3/3)
+[cache-contract] split=train complete
+[cache-contract] split=train: validating 3 teacher manifests
+[cache-contract] split=train sequence=car_urban_day_penno_big_loop (1/3)
+[cache-contract] split=train sequence=car_urban_day_penno_small_loop (2/3)
+[cache-contract] split=train sequence=car_urban_day_city_hall (3/3)
+[cache-contract] split=train complete
+Traceback (most recent call last):
+  File "/home/iASL/Arata_repo/EventState/tools/probe_sequence_memory_worker.py", line 131, in main
+    runtime = build_runtime(cfg)
+              ^^^^^^^^^^^^^^^^^^
+  File "/home/iASL/Arata_repo/EventState/event_state/training/factory.py", line 561, in build_runtime
+    dataloaders = build_dataloaders(config)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/iASL/Arata_repo/EventState/event_state/training/data.py", line 641, in build_dataloaders
+    groups = segments(stream_dataset.clip_records,
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/iASL/Arata_repo/EventState/event_state/dense/stream_lanes.py", line 19, in segments
+    raise ValueError(f'{name}: too few clips for {parts} stream segments')
+ValueError: car_urban_day_penno_small_loop: too few clips for 2 stream segments
+
+The above exception was the direct cause of the following e...............................................................                                                                [100%]
+63 passed, 18 subtests passed in 14.52s
+[reuse] joined E1 Encoder＋LSTM（h蒸留）・12層後スキップ・R/S同時計算 | verified 5 existing measurements from /home/iASL/Arata_repo/EventState/outputs/sequence_memory_probe_20261209/plan.json
+[reuse] separate E1 Encoder＋LSTM（h蒸留）・12層後スキップ・R/S逐次計算 | verified 5 existing measurements from /home/iASL/Arata_repo/EventState/outputs/sequence_memory_probe_20261209/plan.json
+[reuse] checkpoint_separate E1 Encoder＋LSTM（h蒸留）・12層後スキップ・R/S逐次＋ViT再計算 | verified 5 existing measurements from /home/iASL/Arata_repo/EventState/outputs/sequence_memory_probe_20261209/plan.json
+[separate_T160] GPU 0 | separate E1 Encoder＋LSTM（h蒸留）・12層後スキップ・R/S逐次計算 | starting; 0.0 GiB reserved | log: /home/iASL/Arata_repo/EventState/outputs/sequence_memory_probe_20261209_streamfix/logs/round-915e9111b8a143798adc8cc1e9749c34/separate_T160.log
+[checkpoint_separate_T1024] GPU 1 | checkpoint_separate E1 Encoder＋LSTM（h蒸留）・12層後スキップ・R/S逐次＋ViT再計算 | starting; 0.0 GiB reserved | log: /home/iASL/Arata_repo/EventState/outputs/sequence_memory_probe_20261209_streamfix/logs/round-915e9111b8a143798adc8cc1e9749c34/checkpoint_separate_T1024.log
+12/09 21:10 JST 系列長VRAM探索：measuring（並列上限3 GPU）
+  joined E1 Encoder＋LSTM（h蒸留）・12層後スキップ・R/S同時計算 | 成功最大T=64 OOM最小T=80 | observed_oom_bracket | peak allocated/reserved=26.00/26.49 GiB
+  separate E1 Encoder＋LSTM（h蒸留）・12層後スキップ・R/S逐次計算 | 成功最大T=128 OOM最小T=192 | 次T=160 | peak allocated/reserved=26.25/26.51 GiB
+  checkpoint_separate E1 Encoder＋LSTM（h蒸留）・12層後スキップ・R/S逐次＋ViT再計算 | 成功最大T=512 OOM最小T=None | 次T=1024 | peak allocated/reserved=25.59/28.16 GiB
+  separate_T160 | GPU待ち／入力読込中
+  checkpoint_separate_T1024 | GPU待ち／入力読込中
+  全体終了時刻は未確定：次のT・OOM境界は測定後に決定。GPU待ちは見積もり外。
+[separate_T160] GPU 0 | separate E1 Encoder＋LSTM（h蒸留）・12層後スキップ・R/S逐次計算 | validating real training inputs | log: /home/iASL/Arata_repo/EventState/outputs/sequence_memory_probe_20261209_streamfix/logs/round-915e9111b8a143798adc8cc1e9749c34/separate_T160.log
+[checkpoint_separate_T1024] GPU 1 | checkpoint_separate E1 Encoder＋LSTM（h蒸留）・12層後スキップ・R/S逐次＋ViT再計算 | validating real training inputs | log: /home/iASL/Arata_repo/EventState/outputs/sequence_memory_probe_20261209_streamfix/logs/round-915e9111b8a143798adc8cc1e9749c34/checkpoint_separate_T1024.log
+[separate_T160] GPU 0 | separate E1 Encoder＋LSTM（h蒸留）・12層後スキップ・R/S逐次計算 | Using cache found in /home/iASL/.cache/torch/hub/facebookresearch_dinov3_adc254450203739c8149213a7a69d8d905b4fcfa
+[checkpoint_separate_T1024] GPU 1 | checkpoint_separate E1 Encoder＋LSTM（h蒸留）・12層後スキップ・R/S逐次＋ViT再計算 | Using cache found in /home/iASL/.cache/torch/hub/facebookresearch_dinov3_adc254450203739c8149213a7a69d8d905b4fcfa
+[separate_T160] GPU 0 | separate E1 Encoder＋LSTM（h蒸留）・12層後スキップ・R/S逐次計算 | forward/backward/AdamW memory measurement | log: /home/iASL/Arata_repo/EventState/outputs/sequence_memory_probe_20261209_streamfix/logs/round-915e9111b8a143798adc8cc1e9749c34/separate_T160.log
+[checkpoint_separate_T1024] GPU 1 | checkpoint_separate E1 Encoder＋LSTM（h蒸留）・12層後スキップ・R/S逐次＋ViT再計算 | forward/backward/AdamW memory measurement | log: /home/iASL/Arata_repo/EventState/outputs/sequence_memory_probe_20261209_streamfix/logs/round-915e9111b8a143798adc8cc1e9749c34/checkpoint_separate_T1024.log
+[separate_T160] GPU 0 | separate E1 Encoder＋LSTM（h蒸留）・12層後スキップ・R/S逐次計算 | oom | log: /home/iASL/Arata_repo/EventState/outputs/sequence_memory_probe_20261209_streamfix/logs/round-915e9111b8a143798adc8cc1e9749c34/separate_T160.log
+[separate_T160] GPU 0 | separate E1 Encoder＋LSTM（h蒸留）・12層後スキップ・R/S逐次計算 | [W1209 21:11:02.921406471 CUDACachingAllocator.cpp:3934] memory allocation failed with OOM on device 0 while trying to allocate 218103808 bytes (free: 3670016, total: 34072559616).
+[separate_T160] GPU 0 | separate E1 Encoder＋LSTM（h蒸留）・12層後スキップ・R/S逐次計算 | completed | log: /home/iASL/Arata_repo/EventState/outputs/sequence_memory_probe_20261209_streamfix/logs/round-915e9111b8a143798adc8cc1e9749c34/separate_T160.log
+12/09 21:11 JST 系列長VRAM探索：measuring（並列上限3 GPU）
+  joined E1 Encoder＋LSTM（h蒸留）・12層後スキップ・R/S同時計算 | 成功最大T=64 OOM最小T=80 | observed_oom_bracket | peak allocated/reserved=26.00/26.49 GiB
+  separate E1 Encoder＋LSTM（h蒸留）・12層後スキップ・R/S逐次計算 | 成功最大T=128 OOM最小T=160 | 次T=144 | peak allocated/reserved=26.25/26.51 GiB
+  checkpoint_separate E1 Encoder＋LSTM（h蒸留）・12層後スキップ・R/S逐次＋ViT再計算 | 成功最大T=512 OOM最小T=None | 次T=1024 | peak allocated/reserved=25.59/28.16 GiB
+  separate_T160 | oom
+  checkpoint_separate_T1024 | forward/backward/AdamW memory measurement
+  全体終了時刻は未確定：次のT・OOM境界は測定後に決定。GPU待ちは見積もり外。

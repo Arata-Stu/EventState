@@ -3785,3 +3785,37 @@ T1024は `build_runtime→build_dataloaders→segments` で `car_urban_day_penno
 再開は `bash tools/probe_sequence_memory.sh --follow --gpus 0,1,2 --tag 20261209_streamfix --reuse-from /home/iASL/Arata_repo/EventState/outputs/sequence_memory_probe_20261209`、出力 `outputs/sequence_memory_probe_20261209_streamfix/summary.json`。ログ/現試行実測ETA/JSTを維持。新しい容量境界・修正後のサーバー再開は未確認。手順 `docs/sequence_memory_probe.md`。
 
 修正検証：MacでTorchを読み込まず、探索/分割20件・読み取り再利用11件の計31件が成功。native samplerのmetadata-only fixtureで元のT1024/2分割例外と1分割後の隣接clipを再現し、親が完了joinedを再実行せず未完了T160/T1024を選ぶ統合fixtureも確認。旧実装17ファイルの固定SHAはGitの92f22b3の実byteと照合。変更Python8ファイルAST・shell構文・新tag/reuse付きplan表示も確認。全profileで1分割指定がruntime configへ届くサーバーCPU数値fixtureを3case追加したが、Macでは未実行。修正後のサーバー実データ・CUDA結果は未確認。
+
+
+## 135. 修正版VRAM探索が再開：T160はCUDA OOM、T1024はGPU測定へ到達（2026-12-09、途中）
+
+ユーザーが新tag `20261209_streamfix --reuse-from .../sequence_memory_probe_20261209` の実行ログを提示。PID3251829、出力 `/home/iASL/Arata_repo/EventState/outputs/sequence_memory_probe_20261209_streamfix`、ログ同名`.log`。M3ED共通train3・seed0・FP16、sourceは同じT32追加10,000更新済み `E1_b12_skip_seq32` E1 Encoder＋LSTM（h蒸留）・12層後スキップ、3成功更新/最大12試行の資源測定。[受領値・確認境界](evaluation_records/20261209_sequence_memory_streamfix_progress_received.json)、[全文](evaluation_records/20261209_sequence_memory_streamfix_progress_received.txt)。raw plan/result/manifestは未受領。
+
+サーバー起動前テストは`63 passed, 18 subtests passed in 14.52s`。3profile各5件、計15件の旧測定をhash照合して再利用したログがある。新dispatchは `round-915e9111b8a143798adc8cc1e9749c34`。冒頭に混在する20:54の `round-2e891...` / `attempt-4ea045...` の例外は§134の旧実行で、新dispatchの再発とは数えない。
+
+| 測定ID・条件名（共通E1 Encoder＋LSTM〈h蒸留〉・12層後スキップ） | 成功最大T | 観測OOM最小T | 今回確認した状態 |
+| --- | ---: | ---: | --- |
+| `joined` R/S同時計算 | 64 | 80 | 旧境界を再利用 |
+| `separate` R/S逐次計算 | 128 | **160** | GPU0でT160 CUDA OOM、正常な容量測定として保存。次候補T144 |
+| `checkpoint_separate` R/S逐次＋ViT再計算 | 512 | 未観測 | GPU1でT1024がloader/runtime構築を通過し、計算開始phaseへ到達。成功/失敗は未受領 |
+
+T160 allocatorの表示は確保要求218,103,808 bytes、free3,670,016、total34,072,559,616 bytes。`oom`後の`completed`はOOMを測定結果として保存した意味で、T160の学習成功ではない。成功T128のpeak26.25/26.51GiBや成功T512の25.59/28.16GiBを、失敗T160/未完了T1024のpeakとして流用しない。
+
+21:11 JST末尾時点で親はmeasuring。T1024の`forward/backward/AdamW memory measurement`は実計算の直前に出すphaseなので、更新成功を断定しない。以前の2分割loader例外を通過したことは確認できる。親はround単位のためT144はT1024試行終了後の予定で、まだ開始済みとは扱わない。GPU0の待ちだけで全体停止と判断しない。停止/再起動は不要、継続ログまたは `--watch --tag 20261209_streamfix` で確認する。今後の探索数・T1024初回試行の速度が未確定なので全体ETAを補わない。最終成功印・T1024の容量・本学習/精度/長期保持改善はまだ未確認。
+
+
+## 136. VRAM探索全体完了：ViT再計算併用で成功T592／OOM T608（2026-12-09）
+
+ユーザーが新tagの再実行と `Completed sequence memory probe: /home/iASL/Arata_repo/EventState/outputs/sequence_memory_probe_20261209_streamfix/summary.json` を提示。PID3256672、サーバーテスト`63 passed, 18 subtests passed in 14.54s`、旧3profile各5件（計15件）を照合再利用し、親phaseはcomplete。[全受領値・確認境界](evaluation_records/20261209_sequence_memory_probe_completed_received.json)。M3ED共通train3のみ・seed0・FP16、同じT32追加10,000更新済み `E1_b12_skip_seq32` E1 Encoder＋LSTM（h蒸留）・12層後スキップ、encoder/LSTM/h-projector共同RGB h蒸留、各Tで3成功更新/最大12試行の資源測定。公開valは測定入力に使わない。
+
+| 測定ID・条件名（共通E1 Encoder＋LSTM〈h蒸留〉・12層後スキップ） | 成功最大T | 観測OOM最小T | 成功最大Tのpeak allocated / reserved GiB |
+| --- | ---: | ---: | ---: |
+| `joined` R/S同時計算 | 64 | 80 | 26.00 / 26.49 |
+| `separate` R/S逐次計算 | 128 | 144 | 26.25 / 26.51 |
+| `checkpoint_separate` R/S逐次＋ViT再計算 | **592** | **608** | **29.54 / 31.04** |
+
+全て`observed_oom_bracket`、成功TとOOM Tの差は16窓。未測定のT593〜607等を含むので、厳密な最大値ではなく16窓刻みの観測境界。CPUテスト/元source・再利用・実入力hash/各trial結果を検証し、最終source照合・status complete・親_SUCCESS保存後に出す親正常終了ログへ到達した。ただしこちらがraw summary/result/manifest/SHA/成功印を直接取得して再計算したわけではない。再実行ログには新worker起動がなく、既存の完了測定を検証して終了した形である。
+
+逐次化で少なくともT128、ViT checkpoint併用でT592まで実forward/backward/AdamW更新の収容条件に到達した。T592のreserved31.04GiBとT608 OOMから限界付近であり、本学習候補は余裕を取ったT512とする提案。旧成功T512はallocated25.59/reserved28.16GiB。元T32に対し系列長16倍だが、本学習完走・速度・精度/長期保持改善は保証しない。窓の実timestamps/速度は今回未受領なので秒数・所要時間へ換算しない。
+
+今回は測定用の更新を破棄するprobeの完了で、長系列本学習・Semantic評価の完了ではない。本学習ではR1S1の入力が2T窓/updateで、T32=64に対しT512=1024窓となる。同じ10,000更新なら実入力が16倍なので、入力/更新数・LR schedule・detach対照を明示した比較予算を別に設計する必要がある。T512本学習は候補のみで、新規実装・学習起動はこの受領では行っていない。§135の途中状態は今回の完了ログで更新された。
