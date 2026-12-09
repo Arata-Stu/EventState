@@ -15,7 +15,8 @@ def semantic_worker_gpus(proc_root=Path('/proc')):
         launchers = {os.fsencode(PROJECT / 'tools' / name) for name in (
             'run_placement_semantic.py', 'run_encoder_only_semantic.py',
             'run_memory_ablation_stage1.py', 'run_memory_ablation_semantic.py',
-            'run_sequence_length_stage1.py', 'run_sequence_length_semantic.py')}
+            'run_sequence_length_stage1.py', 'run_sequence_length_semantic.py',
+            'render_sequence_retention_episode.py')}
         for process in proc_root.iterdir():
             if not process.name.isdecimal():
                 continue

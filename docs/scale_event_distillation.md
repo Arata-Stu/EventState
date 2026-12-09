@@ -1,5 +1,9 @@
 # ScaleEvent に合わせた z/h 蒸留
 
+## 自然低活動のT16/T32レビューを実装（2026-12-09、GPU実行待ち）
+
+学習済み `E1_b12_skip_seq16`／`E1_b12_skip_seq32`、全行E1 Encoder＋LSTM（h蒸留）・12層後1個スキップのz/h headを再利用する。UCity50.64秒／Rittenhouse30.04秒の保存済みQ1区間＋前後5秒で、z/h保持/開始時1回resetを3×3動画とCSV・1秒confusion集計・無損失予測HDF5へ記録する。表示外・unlabeledも収録先頭から更新し、resetは最初のQ1入力直前の一度だけ。2系列GPU並列・新規学習0。`bash tools/run_sequence_retention_review.sh --follow --gpus 0,1,2`。[操作・出力・解釈](sequence_retention_review.md)。Macは軽量・合成UIの実ブラウザ確認のみで、新動画・自然区間の数値はまだ生成していない。画素クラス/固定ROIは同一物体の追跡正解ではなく、潜在表現に意味情報が残るかの確定には別probeが必要。
+
 ## 16/32窓と勾配範囲の比較を実装（2026-12-08）
 
 `E1_b12_skip_seq16` E1 Encoder＋LSTM（h蒸留）・12層後1個スキップ・16窓対照、`E1_b12_skip_seq32_d16` 同32窓・16窓ごとdetach、`E1_b12_skip_seq32` 同32窓・途中detachなしを実装。M3ED、各64窓/update、同じ元99,999更新重みから各追加10,000更新、encoder＋LSTM共同RGB蒸留、mask/Crossなし。旧mem_baseのStage 1と下流は照合後に参照元付きで再利用する。サーバー同期後 `bash tools/run_sequence_length.sh --follow --gpus 0,1,2` でsmoke→Stage 1追加学習→z/h Semantic→h毎窓resetまで実行する。[条件・予算・再利用・進捗・範囲](sequence_length_study.md)。実GPU・新精度は未測定、学習未起動。現在の条件と実行手順は上記の専用ドキュメントを正本とする。

@@ -1,6 +1,8 @@
 # EventState セッション引き継ぎメモ
 
-最終更新: 2026-12-08
+最終更新: 2026-12-09
+
+2026-12-09、ユーザーが自然低活動での認識崩れの診断に関心を示し、T16/T32の既知2区間レビューを実装。`E1_b12_skip_seq16`／`E1_b12_skip_seq32`、共通E1 Encoder＋LSTM（h蒸留）・12層後1個スキップの検証済みz/h headを再利用し、系列先頭から全入力を更新して、UCity50.64秒・Rittenhouse30.04秒のQ1＋前後5秒でz/h保持/開始時1回resetの6予測を3×3動画へ並べる。source head/checkpoint・T16 alias・native活動時計を再照合。活動量と車IoU/recall/車→道路/全クラスframe mIoUの両グラフからseekでき、CSV・1秒confusion集計JSON・無損失HDF5も保存する。固定ROIはGPU不要で再集計可能だが、instance GTや自動追跡はなく同一物体の保持時間とは主張しない。サーバー同期後 `bash tools/run_sequence_retention_review.sh --follow --gpus 0,1,2`、最大2系列をGPU別並列、新規学習0、出力 `outputs/sequence_retention_review_20261209/index.html`。実測工程ETA/JSTを表示し、未計測の全体終了は区別する。失敗partial保全・成功時だけatomic publish。手順は `docs/sequence_retention_review.md`。Macの軽量検証・合成UIでの実ブラウザseek確認のみで、実GPU・新動画・自然区間の新数値は未実行。旧動画PNGは新モデルの結果と混同しない。
 
 2026-12-08、ユーザー依頼によりM3EDの16/32窓比較を実装。条件は `E1_b12_skip_seq16` 通常対照／`E1_b12_skip_seq32_d16` 32窓・16窓ごとdetach／`E1_b12_skip_seq32` 32窓・途中detachなし。全行E1 Encoder＋LSTM（h蒸留）・12層後1個スキップ、元99,999更新重みからmodel-only・fresh optimizer/scheduler/状態、smoke99→各追加10,000更新、64窓/update・mask/Crossなし。既存mem_baseのStage 1とz/h Semantic・h resetは元artifactとhash・設定・比較supportを照合して再利用し、通れば新規学習はStage 1の2条件とz/h4件＋h reset2件。未存在だけ新規対照へfallbackし、途中・異条件・破損は保全して停止する。サーバー同期後 `bash tools/run_sequence_length.sh --follow --gpus 0,1,2` で全工程実行、別端末は `--watch`。新規Stage 1はGPUごと並列、workerログとJST ETAは今回の実測から更新する。結果は `outputs/stage2_sequence_length_semantic_20261208/summary.json`、親ログ `outputs/sequence_length_20261208.log`。手順・再利用・失敗時の新tagは `docs/sequence_length_study.md`。自然低活動開始時1回resetや同一物体追跡は今回の自動評価には含めない。Macは軽量検証のみ、実GPU・VRAM・速度・新精度は未測定。学習は起動していない。
 
