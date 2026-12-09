@@ -1,5 +1,10 @@
 # ScaleEvent に合わせた z/h 蒸留
 
+## 同じh用headのz／αu寄与診断を実装（2026-12-09、サーバー実行待ち）
+
+`E1_b12_skip_seq16`／`E1_b12_skip_seq32`、共通E1 Encoder＋LSTM（h蒸留）・12層後スキップを固定し、完了済みretentionレビューの2区間・全native入力・head/checkpoint receiptを再利用する。車−道路logitの現在z、再帰枝αu、bias、FP32基準、特徴FP16丸め補正、head AMP補正、実h評価を同じh用linear headで分ける。uはPatchwiseLSTM出力射影後で、現在入力と過去の両方を含み、蒸留用projectorや内部cell cではない。keep／開始1回resetと4領域をsigned graph・動画・CSV・支持画素加重JSON・native token float32 archiveで確認する。全11クラスの数値再構成を検証し、丸め差を記憶寄与へ混ぜない。元h予測との差は別報告でbitwise一致を無条件に主張しない。サーバー同期後 `bash tools/run_sequence_branch_attribution.sh --follow --gpus 0,1,2`、最大2 GPU、学習0。出力 `outputs/sequence_branch_attribution_20261209/index.html`。手順・式・精度・未計測工程は [診断手順](sequence_branch_attribution.md)。Macは軽量検証と合成UI確認のみ、16件のCPU数値/媒体テストをサーバー起動時に実行し、その後GPUへ進む。実データの新数値・新動画は未生成。
+
+
 ## 自然低活動のT16/T32レビューを実装（2026-12-09、GPU実行待ち）
 
 学習済み `E1_b12_skip_seq16`／`E1_b12_skip_seq32`、全行E1 Encoder＋LSTM（h蒸留）・12層後1個スキップのz/h headを再利用する。UCity50.64秒／Rittenhouse30.04秒の保存済みQ1区間＋前後5秒で、z/h保持/開始時1回resetを3×3動画とCSV・1秒confusion集計・無損失予測HDF5へ記録する。表示外・unlabeledも収録先頭から更新し、resetは最初のQ1入力直前の一度だけ。2系列GPU並列・新規学習0。`bash tools/run_sequence_retention_review.sh --follow --gpus 0,1,2`。[操作・出力・解釈](sequence_retention_review.md)。Macは軽量・合成UIの実ブラウザ確認のみで、新動画・自然区間の数値はまだ生成していない。画素クラス/固定ROIは同一物体の追跡正解ではなく、潜在表現に意味情報が残るかの確定には別probeが必要。
