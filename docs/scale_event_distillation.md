@@ -1,5 +1,7 @@
 # ScaleEvent に合わせた z/h 蒸留
 
+2026-12-11、通常/road-background0.5重み付きCE×keep/resetの4条件完了と66値を受領（台帳§144）。重みkeepは全体/Q1で通常keep比+.280/+.461pt、同head reset時も+.398/+.569pt改善し、履歴効果は+.147/+.120→+.029/+.012ptへ縮小。推論時の記憶強化には帰属できない。主評価全体/Q1最高は通常CE reset38.204/27.203、重みkeep37.932/26.940。keep-reset学習差の差+.594/+.854ptはreset側悪化も含む。Q2/3の履歴差増はkeep絶対低下と共存。class/ROI/CE寄与とraw予算JSONは未受領、単seed。jointFTはCEのみだがStage1初期値のRGB/BGR留保は続く。次は新学習よりCSV・教師cache色監査を回収。以下の未実行は当時の履歴。
+
 2026-12-11、RGB/BGR教師入力監査（台帳§143、docs/m3ed_rgb_color_audit_20261211.md）。公式M3EDの3ch BGR配列をprepare_m3edが無交換でPIL PNGへ保存し、同PNGを教師抽出がRGBとして読む経路を確認。実cacheが当経路ならStage1全条件へ波及し、動画だけの補正では解消しない。既存教師cosの高さは入力色順の保証でない。rawはユーザー回答で参照不可、実cache照合は未了。CPUの読み取り監査を実装し現PNG/RB交換候補と実tokenの一致を測るが、旧データ/重み/ジョブは変更しない。M3EDで正しいRGB教師としての解釈は確認待ち。GEP/活動統計・公式整数targetsの直接経路と、DSECの対応するcv2入出力は分ける。新精度・影響量は未測定。
 
 2026-12-10、Semantic共同微調整の通常CE/road・background0.5他1.0×keep/resetの4条件を実装（台帳§141、docs/semantic_class_weight_study.md）。元T32 E1/h-head共通、smoke3→各1,000更新64k窓・同入力/labels/予算hash、FP32・最大3GPU、R/S全有効GT重み和で正規化。全群/全class・同headreset・自然ROI保持/退出FPを通常指標で評価、class別CE寄与も保存。RGB特徴蒸留Stage1は変更せず、Semantic誤差をencoder/LSTM/headへ戻す別のtask-adaptation比較。新GPU学習/精度は未実測。以下の相談・未実装は当時の履歴。

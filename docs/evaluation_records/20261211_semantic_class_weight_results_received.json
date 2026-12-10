@@ -1,0 +1,557 @@
+{
+  "received_date_jst": "2026-12-11",
+  "source": "user pasted comparison.txt output and parent completion line",
+  "study": "semantic_joint_class_weight",
+  "dataset": "M3ED",
+  "seed": 0,
+  "split": "common train3 / public val2",
+  "model": "E1 Encoder＋LSTM（h蒸留）・12層後スキップ・Semantic共同微調整",
+  "output_root": "/home/iASL/Arata_repo/EventState/outputs/semantic_class_weight_20261210",
+  "source_condition": "E1_b12_skip_seq32",
+  "groups": [
+    "all",
+    "p00_20",
+    "p20_40",
+    "p40_60",
+    "p60_80",
+    "p80_100"
+  ],
+  "training_protocol": {
+    "sequence_length": 32,
+    "random_batch": 1,
+    "stream_batch": 1,
+    "precision": "fp32",
+    "requested_updates_per_arm": 1000,
+    "requested_input_windows_per_arm": 64000,
+    "initialization": "shared pre-joint-fine-tuning Stage1 model and h head; smoke state discarded",
+    "normalization": "R1+S1 combined target class-weight sum; ignore255 excluded",
+    "actual_budget_and_hashes": "not pasted as raw JSON; parent completion enforces configured matched budgets and support checks"
+  },
+  "arms": {
+    "ce_keep": {
+      "condition_id": "E1_b12_skip_semft_ce_keep",
+      "label": "E1 Encoder＋LSTM（h蒸留）・12層後スキップ・Semantic共同微調整（履歴保持）・通常CE（全クラス1.0）",
+      "policy": "keep",
+      "class_weights": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "loss_name": "ce",
+      "normalization": "sum_target_weights_R1S1",
+      "miou_percent_display_strings": {
+        "continuous": [
+          "37.652",
+          "26.479",
+          "48.344",
+          "51.028",
+          "49.763",
+          "48.710"
+        ],
+        "frame_reset": [
+          "37.505",
+          "26.359",
+          "48.070",
+          "50.688",
+          "49.507",
+          "48.623"
+        ]
+      }
+    },
+    "ce_reset": {
+      "condition_id": "E1_b12_skip_semft_ce_reset",
+      "label": "E1 Encoder＋LSTM（h蒸留）・12層後スキップ・Semantic共同微調整（毎窓リセット）・通常CE（全クラス1.0）",
+      "policy": "reset",
+      "class_weights": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "loss_name": "ce",
+      "normalization": "sum_target_weights_R1S1",
+      "miou_percent_display_strings": {
+        "frame_reset": [
+          "38.204",
+          "27.203",
+          "48.297",
+          "50.997",
+          "50.126",
+          "48.959"
+        ]
+      }
+    },
+    "weighted_keep": {
+      "condition_id": "E1_b12_skip_semft_weighted_keep",
+      "label": "E1 Encoder＋LSTM（h蒸留）・12層後スキップ・Semantic共同微調整（履歴保持）・重み付きCE（road/background 0.5、他1.0）",
+      "policy": "keep",
+      "class_weights": [
+        0.5,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        0.5,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "loss_name": "weighted_ce",
+      "normalization": "sum_target_weights_R1S1",
+      "miou_percent_display_strings": {
+        "continuous": [
+          "37.932",
+          "26.940",
+          "48.213",
+          "50.998",
+          "49.809",
+          "48.807"
+        ],
+        "frame_reset": [
+          "37.903",
+          "26.928",
+          "47.857",
+          "50.584",
+          "49.487",
+          "48.634"
+        ]
+      }
+    },
+    "weighted_reset": {
+      "condition_id": "E1_b12_skip_semft_weighted_reset",
+      "label": "E1 Encoder＋LSTM（h蒸留）・12層後スキップ・Semantic共同微調整（毎窓リセット）・重み付きCE（road/background 0.5、他1.0）",
+      "policy": "reset",
+      "class_weights": [
+        0.5,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        0.5,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "loss_name": "weighted_ce",
+      "normalization": "sum_target_weights_R1S1",
+      "miou_percent_display_strings": {
+        "frame_reset": [
+          "37.890",
+          "26.810",
+          "48.026",
+          "50.918",
+          "50.024",
+          "48.915"
+        ]
+      }
+    }
+  },
+  "provided_comparison_pp_display_strings": {
+    "ce_history_gain_pp": [
+      "0.147",
+      "0.120",
+      "0.274",
+      "0.339",
+      "0.256",
+      "0.087"
+    ],
+    "ce_keep_vs_reset_training_pp": [
+      "-0.552",
+      "-0.724",
+      "0.047",
+      "0.031",
+      "-0.364",
+      "-0.249"
+    ],
+    "weighted_ce_history_gain_pp": [
+      "0.029",
+      "0.012",
+      "0.356",
+      "0.414",
+      "0.323",
+      "0.173"
+    ],
+    "weighted_ce_keep_vs_reset_training_pp": [
+      "0.042",
+      "0.130",
+      "0.187",
+      "0.080",
+      "-0.215",
+      "-0.108"
+    ],
+    "weighted_minus_ce_keep_primary_pp": [
+      "0.280",
+      "0.461",
+      "-0.131",
+      "-0.029",
+      "0.047",
+      "0.097"
+    ]
+  },
+  "recomputed_from_display_scores_pp": {
+    "ce_history_gain_pp": [
+      "+0.147",
+      "+0.120",
+      "+0.274",
+      "+0.340",
+      "+0.256",
+      "+0.087"
+    ],
+    "ce_keep_vs_reset_training_pp": [
+      "-0.552",
+      "-0.724",
+      "+0.047",
+      "+0.031",
+      "-0.363",
+      "-0.249"
+    ],
+    "weighted_ce_history_gain_pp": [
+      "+0.029",
+      "+0.012",
+      "+0.356",
+      "+0.414",
+      "+0.322",
+      "+0.173"
+    ],
+    "weighted_ce_keep_vs_reset_training_pp": [
+      "+0.042",
+      "+0.130",
+      "+0.187",
+      "+0.080",
+      "-0.215",
+      "-0.108"
+    ],
+    "weighted_minus_ce_keep_primary_pp": [
+      "+0.280",
+      "+0.461",
+      "-0.131",
+      "-0.030",
+      "+0.046",
+      "+0.097"
+    ]
+  },
+  "rounding_audit": [
+    {
+      "metric": "ce_history_gain_pp",
+      "group": "all",
+      "provided_pp": "0.147",
+      "recomputed_from_rounded_scores_pp": "+0.147",
+      "difference_pp": "0.000",
+      "consistent_with_independent_rounding": true
+    },
+    {
+      "metric": "ce_history_gain_pp",
+      "group": "p00_20",
+      "provided_pp": "0.120",
+      "recomputed_from_rounded_scores_pp": "+0.120",
+      "difference_pp": "0.000",
+      "consistent_with_independent_rounding": true
+    },
+    {
+      "metric": "ce_history_gain_pp",
+      "group": "p20_40",
+      "provided_pp": "0.274",
+      "recomputed_from_rounded_scores_pp": "+0.274",
+      "difference_pp": "0.000",
+      "consistent_with_independent_rounding": true
+    },
+    {
+      "metric": "ce_history_gain_pp",
+      "group": "p40_60",
+      "provided_pp": "0.339",
+      "recomputed_from_rounded_scores_pp": "+0.340",
+      "difference_pp": "0.001",
+      "consistent_with_independent_rounding": true
+    },
+    {
+      "metric": "ce_history_gain_pp",
+      "group": "p60_80",
+      "provided_pp": "0.256",
+      "recomputed_from_rounded_scores_pp": "+0.256",
+      "difference_pp": "0.000",
+      "consistent_with_independent_rounding": true
+    },
+    {
+      "metric": "ce_history_gain_pp",
+      "group": "p80_100",
+      "provided_pp": "0.087",
+      "recomputed_from_rounded_scores_pp": "+0.087",
+      "difference_pp": "0.000",
+      "consistent_with_independent_rounding": true
+    },
+    {
+      "metric": "ce_keep_vs_reset_training_pp",
+      "group": "all",
+      "provided_pp": "-0.552",
+      "recomputed_from_rounded_scores_pp": "-0.552",
+      "difference_pp": "0.000",
+      "consistent_with_independent_rounding": true
+    },
+    {
+      "metric": "ce_keep_vs_reset_training_pp",
+      "group": "p00_20",
+      "provided_pp": "-0.724",
+      "recomputed_from_rounded_scores_pp": "-0.724",
+      "difference_pp": "0.000",
+      "consistent_with_independent_rounding": true
+    },
+    {
+      "metric": "ce_keep_vs_reset_training_pp",
+      "group": "p20_40",
+      "provided_pp": "0.047",
+      "recomputed_from_rounded_scores_pp": "+0.047",
+      "difference_pp": "0.000",
+      "consistent_with_independent_rounding": true
+    },
+    {
+      "metric": "ce_keep_vs_reset_training_pp",
+      "group": "p40_60",
+      "provided_pp": "0.031",
+      "recomputed_from_rounded_scores_pp": "+0.031",
+      "difference_pp": "0.000",
+      "consistent_with_independent_rounding": true
+    },
+    {
+      "metric": "ce_keep_vs_reset_training_pp",
+      "group": "p60_80",
+      "provided_pp": "-0.364",
+      "recomputed_from_rounded_scores_pp": "-0.363",
+      "difference_pp": "0.001",
+      "consistent_with_independent_rounding": true
+    },
+    {
+      "metric": "ce_keep_vs_reset_training_pp",
+      "group": "p80_100",
+      "provided_pp": "-0.249",
+      "recomputed_from_rounded_scores_pp": "-0.249",
+      "difference_pp": "0.000",
+      "consistent_with_independent_rounding": true
+    },
+    {
+      "metric": "weighted_ce_history_gain_pp",
+      "group": "all",
+      "provided_pp": "0.029",
+      "recomputed_from_rounded_scores_pp": "+0.029",
+      "difference_pp": "0.000",
+      "consistent_with_independent_rounding": true
+    },
+    {
+      "metric": "weighted_ce_history_gain_pp",
+      "group": "p00_20",
+      "provided_pp": "0.012",
+      "recomputed_from_rounded_scores_pp": "+0.012",
+      "difference_pp": "0.000",
+      "consistent_with_independent_rounding": true
+    },
+    {
+      "metric": "weighted_ce_history_gain_pp",
+      "group": "p20_40",
+      "provided_pp": "0.356",
+      "recomputed_from_rounded_scores_pp": "+0.356",
+      "difference_pp": "0.000",
+      "consistent_with_independent_rounding": true
+    },
+    {
+      "metric": "weighted_ce_history_gain_pp",
+      "group": "p40_60",
+      "provided_pp": "0.414",
+      "recomputed_from_rounded_scores_pp": "+0.414",
+      "difference_pp": "0.000",
+      "consistent_with_independent_rounding": true
+    },
+    {
+      "metric": "weighted_ce_history_gain_pp",
+      "group": "p60_80",
+      "provided_pp": "0.323",
+      "recomputed_from_rounded_scores_pp": "+0.322",
+      "difference_pp": "-0.001",
+      "consistent_with_independent_rounding": true
+    },
+    {
+      "metric": "weighted_ce_history_gain_pp",
+      "group": "p80_100",
+      "provided_pp": "0.173",
+      "recomputed_from_rounded_scores_pp": "+0.173",
+      "difference_pp": "0.000",
+      "consistent_with_independent_rounding": true
+    },
+    {
+      "metric": "weighted_ce_keep_vs_reset_training_pp",
+      "group": "all",
+      "provided_pp": "0.042",
+      "recomputed_from_rounded_scores_pp": "+0.042",
+      "difference_pp": "0.000",
+      "consistent_with_independent_rounding": true
+    },
+    {
+      "metric": "weighted_ce_keep_vs_reset_training_pp",
+      "group": "p00_20",
+      "provided_pp": "0.130",
+      "recomputed_from_rounded_scores_pp": "+0.130",
+      "difference_pp": "0.000",
+      "consistent_with_independent_rounding": true
+    },
+    {
+      "metric": "weighted_ce_keep_vs_reset_training_pp",
+      "group": "p20_40",
+      "provided_pp": "0.187",
+      "recomputed_from_rounded_scores_pp": "+0.187",
+      "difference_pp": "0.000",
+      "consistent_with_independent_rounding": true
+    },
+    {
+      "metric": "weighted_ce_keep_vs_reset_training_pp",
+      "group": "p40_60",
+      "provided_pp": "0.080",
+      "recomputed_from_rounded_scores_pp": "+0.080",
+      "difference_pp": "0.000",
+      "consistent_with_independent_rounding": true
+    },
+    {
+      "metric": "weighted_ce_keep_vs_reset_training_pp",
+      "group": "p60_80",
+      "provided_pp": "-0.215",
+      "recomputed_from_rounded_scores_pp": "-0.215",
+      "difference_pp": "0.000",
+      "consistent_with_independent_rounding": true
+    },
+    {
+      "metric": "weighted_ce_keep_vs_reset_training_pp",
+      "group": "p80_100",
+      "provided_pp": "-0.108",
+      "recomputed_from_rounded_scores_pp": "-0.108",
+      "difference_pp": "0.000",
+      "consistent_with_independent_rounding": true
+    },
+    {
+      "metric": "weighted_minus_ce_keep_primary_pp",
+      "group": "all",
+      "provided_pp": "0.280",
+      "recomputed_from_rounded_scores_pp": "+0.280",
+      "difference_pp": "0.000",
+      "consistent_with_independent_rounding": true
+    },
+    {
+      "metric": "weighted_minus_ce_keep_primary_pp",
+      "group": "p00_20",
+      "provided_pp": "0.461",
+      "recomputed_from_rounded_scores_pp": "+0.461",
+      "difference_pp": "0.000",
+      "consistent_with_independent_rounding": true
+    },
+    {
+      "metric": "weighted_minus_ce_keep_primary_pp",
+      "group": "p20_40",
+      "provided_pp": "-0.131",
+      "recomputed_from_rounded_scores_pp": "-0.131",
+      "difference_pp": "0.000",
+      "consistent_with_independent_rounding": true
+    },
+    {
+      "metric": "weighted_minus_ce_keep_primary_pp",
+      "group": "p40_60",
+      "provided_pp": "-0.029",
+      "recomputed_from_rounded_scores_pp": "-0.030",
+      "difference_pp": "-0.001",
+      "consistent_with_independent_rounding": true
+    },
+    {
+      "metric": "weighted_minus_ce_keep_primary_pp",
+      "group": "p60_80",
+      "provided_pp": "0.047",
+      "recomputed_from_rounded_scores_pp": "+0.046",
+      "difference_pp": "-0.001",
+      "consistent_with_independent_rounding": true
+    },
+    {
+      "metric": "weighted_minus_ce_keep_primary_pp",
+      "group": "p80_100",
+      "provided_pp": "0.097",
+      "recomputed_from_rounded_scores_pp": "+0.097",
+      "difference_pp": "0.000",
+      "consistent_with_independent_rounding": true
+    }
+  ],
+  "derived_from_display_values_pp": {
+    "weighted_minus_ce_same_head_reset": [
+      "+0.398",
+      "+0.569",
+      "-0.213",
+      "-0.104",
+      "-0.020",
+      "+0.011"
+    ],
+    "weighted_minus_ce_reset_trained": [
+      "-0.314",
+      "-0.393",
+      "-0.271",
+      "-0.079",
+      "-0.102",
+      "-0.044"
+    ],
+    "weighted_keep_minus_ce_reset": [
+      "-0.272",
+      "-0.263",
+      "-0.084",
+      "+0.001",
+      "-0.317",
+      "-0.152"
+    ],
+    "weighted_keep_same_head_reset_minus_weighted_reset_trained": [
+      "+0.013",
+      "+0.118",
+      "-0.169",
+      "-0.334",
+      "-0.537",
+      "-0.281"
+    ],
+    "history_gain_change_from_provided_deltas": [
+      "-0.118",
+      "-0.108",
+      "+0.082",
+      "+0.075",
+      "+0.067",
+      "+0.086"
+    ],
+    "training_policy_gap_change_from_provided_deltas": [
+      "+0.594",
+      "+0.854",
+      "+0.140",
+      "+0.049",
+      "+0.149",
+      "+0.141"
+    ]
+  },
+  "completion_line": "Completed matched Semantic joint fine-tuning: /home/iASL/Arata_repo/EventState/outputs/semantic_class_weight_20261210/summary.json",
+  "reported_metric_count": 66,
+  "raw_summary_received": false,
+  "class_csv_received": false,
+  "class_csv_server_path": "/home/iASL/Arata_repo/EventState/outputs/semantic_class_weight_20261210/comparison.csv",
+  "natural_roi_metrics_received": false,
+  "caveats": [
+    "Single seed, no significance/equivalence test",
+    "Class-specific IoU and car precision/recall have not been pasted; semantic class benefit is not established",
+    "Same-head reset changes the state distribution and does not measure long-term object retention directly",
+    "Joint fine-tuning directly uses Semantic CE, not RGB teacher loss; shared Stage1 initialization remains subject to unresolved RGB/BGR teacher audit",
+    "Provided differences are authoritative; independently rounded source scores can differ by 0.001 pp"
+  ]
+}

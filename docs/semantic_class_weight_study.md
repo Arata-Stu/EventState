@@ -2,6 +2,8 @@
 
 2026-12-10実装。M3ED共通train3／公開val2、seed0。E1 Encoder＋LSTM（h蒸留）・12層後スキップを同じ元checkpoint／h-headから共同微調整する。Stage1を新規に学習する実験ではない。Macではstdlibの契約・集計テストだけを実行し、Torch数値テスト・学習・評価はサーバーで行う。
 
+2026-12-11に全4条件の完了行と全体/Q1〜Q5の66値を受領。[結果は実験台帳の§144](experiment_results.md)。重み付きkeepは通常keep比全体+0.280/Q1+0.461ptだが、履歴効果は全体+0.029/Q1+0.012ptで、推論時の記憶利用強化は未確認。全体/Q1主評価最高は通常CE reset。クラス別CSV・自然ROI値と実予算raw JSONは未受領。元Stage1のRGB/BGR教師入力は別監査待ち。以下は再現手順であり、完了済み学習を再起動する必要はない。
+
 ## 一括実行
 
 ```bash
@@ -75,4 +77,4 @@ cat /home/iASL/Arata_repo/EventState/outputs/semantic_class_weight_20261210/comp
 
 ## 検証の境界
 
-Macで新4条件18件を含むSemantic系stdlib計63件が成功。Python10ファイルAST、shell構文、4条件のplan-only表示も確認した。重み付きCEと共通分母の勾配一致、欠損ラベル、実encoder／LSTM／head更新、native評価の数値fixtureはサーバーCPUテストへ追加し、一括コマンドの学習前に実行する。新4条件の実GPU学習／VRAM／所要時間／精度は実行前のため未測定。
+実装時点ではMacで新4条件18件を含むSemantic系stdlib計63件が成功。Python10ファイルAST、shell構文、4条件のplan-only表示も確認した。重み付きCEと共通分母の勾配一致、欠損ラベル、実encoder／LSTM／head更新、native評価の数値fixtureはサーバーCPUテストへ追加し、一括コマンドの学習前に実行する。2026-12-11の受領で新4条件の全工程完了と表示精度を確認したが、raw成果物・実予算・VRAM・所要時間の直接再照合は未了。
