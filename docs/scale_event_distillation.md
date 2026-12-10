@@ -1,5 +1,7 @@
 # ScaleEvent に合わせた z/h 蒸留
 
+2026-12-10、同予算T32/T512実験の親/子全工程完了ログを受領。Stage1 3条件・z/h6head・同h-head reset3条件と予算/初期値/同T512入力hash照合まで通過した正常終了。台帳§138。精度/履歴効果の数値は未受領で、長系列化の改善はまだ判定しない。次は保存JSONから全体/Q1〜Q5と同T512の主比較を回収する。完了学習の再起動不要。以下の未起動/未実測は実装当時の履歴。
+
 2026-12-09、長系列本学習のコマンド依頼を受け、[同予算T32/T512実験](long_sequence_study.md)を実装。T32/acc16、T512/時間勾配32、T512全勾配を、同じT32source・625更新/640,000窓で比較。全3にViTcheckpointと逐次計算を使い、両T512のencoderは512窓一括、cutだけ実LSTM内部で変更する。同T512入力/時計hash・全3初期値hash・実予算一致を要求し、旧headを流用せず新z/hと同h-head resetを評価。主因果比較は512d32/full、T32対512はサンプリング/Random resetも異なる。FP16 scale128固定設定でskipは失敗にし、元probeのscalerとの違いは記録する。新GPU/精度は未確認、起動コマンドは `bash tools/run_long_sequence.sh --follow --gpus 0,1,2`。台帳§137。
 
 2026-12-09完了ログ受領：3方式とも16窓刻みの境界へ到達。joined成功64/OOM80、separate128/OOM144、逐次＋ViT checkpoint592/OOM608（最大成功時allocated29.54/reserved31.04GiB）。親normal completion、台帳§136参照。次の本学習候補は余裕を取るT512だが未採用・未実装・未起動。今回は少数更新VRAM探索の完了で、精度/保持改善や本学習完走を意味しない。以下の途中/未完了記述は当時の履歴。

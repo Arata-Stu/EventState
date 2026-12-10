@@ -3837,3 +3837,12 @@ T160 allocatorの表示は確保要求218,103,808 bytes、free3,670,016、total3
 空きGPU最大3枚で独立条件を並列。ログを表示し、現在の学習速度/T512 probe実測参考から工程限定ETA/JSTを出す。Semanticは表示中区間のETA、全pipelineは未計測工程を区別する。Macでは軽量検証のみ。実GPUのsmoke/625更新・新Semantic精度/実時間は未確認で、今回サーバー学習は起動していない。
 
 検証：新規stdlib20件＋既存sequence-length9件の計29件、Python8ファイルAST、shell構文、Torch不要plan/CLIが成功。初期値・実入力/時計・実予算の不一致拒否、3GPU配布、成功artifact再利用/改変拒否、smoke-only停止、Semantic完了前に親成功印を出さないこと、CPU工程中GPU予約を確認。Torchの512窓勾配/切断・実更新数値fixtureとGPU smokeはサーバー起動時に実行する設計で、Macでは実行していない。静的独立監査で既知の実行阻害は未検出。
+
+
+## 138. T32/T512同予算実験：全Stage1・6 Semantic head・3履歴リセット評価の完了ログ（2026-12-10）
+
+ユーザーから `Completed 6 long-sequence Semantic heads and three same-head resets: .../outputs/long_sequence_20261209/semantic/summary.json` と、親の `Completed matched long-sequence study: .../outputs/long_sequence_20261209/summary.json` を受領。[完了行・確認範囲](evaluation_records/20261210_long_sequence_completion_received.json)。出力 `/home/iASL/Arata_repo/EventState/outputs/long_sequence_20261209`。§137のM3ED共通train3／公開val2、seed0、E1 Encoder＋LSTM（h蒸留）・12層後スキップ。`E1_b12_skip_long32_a16` T32蓄積16、`E1_b12_skip_long512_d32` T512時間勾配32、`E1_b12_skip_long512` T512全区間を比較。案内した既定予算はsmoke各3更新→共通初期値へ戻して本学習各625更新/640,000窓、FP16 scale128・元T32追加10,000更新済みcheckpointのモデルだけから初期化。実数のraw plan/summaryはまだ未受領。
+
+現行親コードでは、サーバーCPU数値テスト・全3smoke・全3本学習のcheckpoint/manifest、全3初期tensor hash一致、同T512の実入力/時計hash一致、計画した更新数＝試行数・skip0・入力数照合を通過後にSemanticへ進む。子Semantic完了行は6個の新z/h headと3個の同h-head毎窓reset、h/zの元重み・headレシピ・評価支持一致を確認した後に出る。親の最終行はさらに最終source検証・親summary/status complete/_SUCCESS保存後だけ出る。従ってrequested full workflowの正常終了ログとして記録する。こちらが生JSON/hash/成功印を直接取得して再計算したわけではない。
+
+今回は精度数値・実予算表示・所要時間・Stage1 loss/cosine・α・VRAMの値は未受領。学習・評価を完走できたことと、長系列で精度/長期記憶が改善したことを分け、改善の判定は保留する。次は保存済みJSONから全体/Q1〜Q5のz、連続h、毎窓reset h、h−z、履歴効果と、主比較であるT512全区間−T512勾配32の差を回収する。単なるT32対T512はRandomの初期化数/サンプリング差も含む。自然ROI・動画・同一車両の保持/退出評価は今回完了の範囲外。完了した学習を再実行しない。

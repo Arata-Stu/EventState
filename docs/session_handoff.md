@@ -1,6 +1,8 @@
 # EventState セッション引き継ぎメモ
 
-最終更新: 2026-12-09
+最終更新: 2026-12-10
+
+2026-12-10、long_sequence_20261209の子「6 Semantic heads＋3同head resets」と親「Completed matched long-sequence study」の完了ログを受領。台帳§138/受領JSONへ保存。M3ED共通train3/公開val2、seed0、E1 Encoder＋LSTM（h蒸留）・12層後skip、T32acc16/T512d32/T512fullの3条件、案内予算各625更新/640,000窓。コード上はsmoke/本学習・実予算/初期値/同T512入力hash・6head/3reset・source/支持照合・親成功印保存後の正常終了。raw JSON/実数・精度/学習曲線/速度はまだ未受領なので改善の判定は保留。次は保存済み親summary.jsonから全体/Q1〜Q5のz/h_keep/h_reset/history_gain/h−z、同T512全勾配−勾配32の主比較を表示して回収する。再学習不要。自然ROI/動画は今回の完了範囲外。以下の実GPU未確認・未起動は当時の履歴。
 
 2026-12-09、ユーザーの実行コマンド依頼に対しT512本学習〜Semanticを実装。`bash tools/run_long_sequence.sh --follow --gpus 0,1,2`、出力 `outputs/long_sequence_20261209/summary.json`。既存T32追加10,000更新済みsourceからfresh optimizerで、E1_b12_skip_long32_a16(T32/acc16)、long512_d32(T512/時間勾配32)、long512(T512全勾配)の3条件、全てE1 Encoder＋LSTM（h蒸留）・12層後skip。R1S1逐次＋ViTcheckpoint、1,024窓/update・625更新/640,000窓、smoke3後は共通元重みへ戻す。主比較512d32/fullはencoder512一括を維持しLSTM内だけcut変更（既存trainerのencoderまで分割する挙動は専用overrideで避ける）、実入力/時計hash一致・全3初期モデルhash一致・skip0を要求。FP16 scale128/growth10^9・cosine625/warmup6共通。T32比較にはRandom初期化/サンプリングも含む。Stage1後6個z/h新head＋3同h-head reset、全体/Q1〜5/h−z/履歴効果。CPU/GPU予約・ライブlog/工程限定ETA/JST、旧結果保全。詳細docs/long_sequence_study.md・台帳§137。新実GPU・精度は未実測、サーバーはまだ未起動。旧probe再実行は不要。
 

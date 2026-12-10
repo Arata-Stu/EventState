@@ -1,0 +1,47 @@
+{
+  "received_date_jst": "2026-12-10",
+  "source": "user pasted server completion lines",
+  "lines": [
+    "Completed 6 long-sequence Semantic heads and three same-head resets: /home/iASL/Arata_repo/EventState/outputs/long_sequence_20261209/semantic/summary.json",
+    "Completed matched long-sequence study: /home/iASL/Arata_repo/EventState/outputs/long_sequence_20261209/summary.json"
+  ],
+  "study": "long_sequence",
+  "tag": "20261209",
+  "parent_summary": "/home/iASL/Arata_repo/EventState/outputs/long_sequence_20261209/summary.json",
+  "semantic_summary": "/home/iASL/Arata_repo/EventState/outputs/long_sequence_20261209/semantic/summary.json",
+  "protocol_context": {
+    "dataset": "M3ED",
+    "seed": 0,
+    "split": "common train3 / public val2",
+    "source_condition": "E1_b12_skip_seq32",
+    "source_global_step": 10000,
+    "conditions": [
+      "E1_b12_skip_long32_a16",
+      "E1_b12_skip_long512_d32",
+      "E1_b12_skip_long512"
+    ],
+    "model": "E1 Encoder＋LSTM（h蒸留）・12層後スキップ",
+    "planned_steps_per_arm": 625,
+    "planned_frames_per_arm": 640000,
+    "frames_per_update": 1024,
+    "precision": "fp16",
+    "scaler_init_scale": 128,
+    "budget_provenance": "previously supplied default command/protocol; actual numeric summary not pasted"
+  },
+  "confirmed_by_completion_path": [
+    "server CPU preflight and three smoke arms completed",
+    "three full arms completed; planned successful update/input budgets and zero skips checked",
+    "all initial model tensor hashes and two T512 input/schedule hashes matched",
+    "six new frozen z/h heads plus three same-h-head per-window resets completed",
+    "h/z checkpoint, head recipe and evaluation support checks passed",
+    "final source verification, summaries and parent success marker saved before final line"
+  ],
+  "not_directly_received": [
+    "raw plan/summary/result/manifest and hashes",
+    "actual displayed update/attempt/input counters",
+    "mIoU all/Q1-Q5 and history effect values",
+    "training loss/cosine, elapsed runtime, learned alpha and GPU peak"
+  ],
+  "conclusion": "Normal completion of the requested study is supported by the log; accuracy and retention improvement not yet assessed",
+  "next_action": "Read saved JSON without rerunning training; compare all/Q1-Q5 z/h_keep/h_reset/history_gain/h-z and primary T512 full-minus-detach32"
+}
