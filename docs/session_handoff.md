@@ -1,6 +1,14 @@
 # EventState セッション引き継ぎメモ
 
-最終更新: 2026-12-10
+最終更新: 2026-12-11
+
+2026-12-11、ユーザー依頼でRGB/BGRの教師/Stage1影響を監査。台帳§143、docs/m3ed_rgb_color_audit_20261211.md/記録JSON。公式M3EDの3ch BGR→prepare_m3edでPIL無交換PNG→同aligned_rgbからRGB前提DINO教師token→Stage1 cache蒸留の経路を確認し、動画限定の保証はできない。M3ED E0/E1/E2等でそのcacheを使っていればtarget/初期値へ波及、既存cos .98は正色の証明ではない。GEP/活動統計・公式整数targetsは直接別系統、DSECはcv2入出力の対応する経路で同じ欠陥は未検出。ユーザーはraw H5が今参照不可と回答、こちらもサーバーSSH認証不可のため実cacheの由来はまだ未実証。read-only tools/audit_m3ed_teacher_color.pyを実装、実T32 checkpoint configのtrain3中間1枚ずつで現PNG/RB交換PNGからDINOをCPU4threads再抽出し保存cacheと照合、teacherSHA/metadata/前後inputhash検査。18stdlib/AST/help通過、実特徴比較はサーバー待ち。既存画像/cache/model/実行中jobは変更・停止せず、影響確定前に上書きしない。M3EDを正しいRGB教師条件の証拠としての解釈は実体監査まで保留。読取監査コマンドは文書参照。
+
+2026-12-11、ユーザーが4分割動画のRGB/BGR順を指摘。元比較動画の参照RGBだけR/Bを交換し、`outputs/sequence_retention_four_panel_20261211/m3ed_ucity_T32_rgb_event_h_vs_z_rgb_corrected.mp4` を作成。イベント／予測／凡例の枝へchannel mixerは適用せず、元3x3動画から再編集。1280x932・60.68秒・1,517フレーム、全PTS一致、1秒frameを目視。受領JSONにcorrectionとpreferred_outputを追加、旧動画も保持。参照読込コードはprepared PNGをRGBとして読むが、raw HDF5の色規約・元prepared画像は今回未照合なので原因箇所は未確定。データ準備／教師／学習／定量評価は変更していない。 追加の公式コード監査ではM3ED converterがcv_bridge passthrough/OpenCV BGRを保存し、現prepare_m3edが無交換でPIL保存する経路を確認。R/B取り違えの有力根拠だが、対象raw/preparedと既存教師cache作成履歴は未照合で、教師・学習への影響は未判定。公式URLは動画記録JSONに保存。
+
+2026-12-11、再転送された `~/Downloads/sequence_retention_review_20261209/` を確認し、ユーザー依頼のRGB/event/hあり/hなしの4分割動画をローカルで作成。UCity small loop・E1_b12_skip_seq32（T32、12層後skip、seed0、共通train3/公開val2）の元動画から参照RGB/event/T32 h_keep/zだけをcrop・再配置。下段左h専用head／右z専用head、同じStage1モデル・head別学習。旧onsetreset比較向けfooter文言は除き活動グラフ・色凡例を残した。出力 `outputs/sequence_retention_four_panel_20261211/m3ed_ucity_T32_rgb_event_h_vs_z.mp4`、1280x932・60.68秒・1,517フレーム・50,397,660 bytes。元動画/plan SHAとh/z共通backboneを確認、全packet PTSとframe数が一致、15秒frameも目視。台帳§142/受領JSONにprovenance保存。既存予測の動画編集のみで、新推論/学習/評価なし。元の転送フォルダーは変更していない。以下のMac不在は再転送前の状態。
+
+2026-12-11、ユーザーが学習時のみLSTM（z推論）と推論時もLSTM（h推論）の比較動画提供を依頼。既存 `sequence_retention_review_20261209` のT16/T32各行の左z専用head／中央h履歴保持が該当。右は低活動開始時1回resetで毎窓resetではない。同じStage1重みからの読出し比較だがz/hは別head、最新T512／重み付きCE共同微調整の動画ではない。受領時の成功/hash照合記録は台帳§126にある一方、今回MacのDownloadsからretention/branch元フォルダーは見つからず、Spotlightも該当なし。sig-gpu5の読み取りSSHはpublickey/password認証で拒否され、現時点のサーバー残存は未確認。既存動画/HTMLだけMacへ再転送するコマンドを案内し、推論・再学習は起動しない。元動画が戻ればチャットに直接提示可能。新精度・新動画の結果受領ではない。
 
 2026-12-10、ユーザーがroad/background0.5・他1.0の重み付きCEと通常CE×keep/resetの4条件実装を依頼。`bash tools/run_semantic_class_weight.sh --follow --gpus 0,1,2` を追加、既定出力 `outputs/semantic_class_weight_20261210`。M3ED共通train3/公開val2・seed0、旧jointFTと同じ元E1_b12_skip_seq32/h-head・T32 R1S1、smoke各3→共通初期値へ戻して各1,000更新64k窓→全val/同head reset/既存自然ROI評価を最大3GPU並列。通常も同じ重み和正規化経路、idx0background/5roadだけ.5、R/S共通分母。全4の入力/labels/初期値/実予算hash照合、lossidentityも検査。全体Q1〜5/全11class IoU・precision/recall・車FP、2×2差、comparison.txt/csvを保存し、class別画素/CE総量もtrain.jsonlへ記録。FP32既定V100向け、旧成果物は別prefixで保持。ログ追跡/現工程実測ETA・JST/待機条件の同policy実測推定。詳細docs/semantic_class_weight_study.md、台帳§141。新GPU処理はMacでは未起動・精度/速度未測定。以下の未採用は相談当時の履歴。
 

@@ -3934,3 +3934,41 @@ T32・R1＋S1を逐次backward、FP32既定（V100向け）、1,000成功更新�
 空きGPU最大3枚で条件単位に並列、4条件目は待機。親/子logを追跡でき、現工程の実測ETA/JST、同じ履歴方針を持つ待機条件の推定を表示。外部GPU待ち・初期照合・最終書出しは除き、後続未計測工程がある間は全体ETAを確定しない。成功済みartifactだけplan/manifest/SHA照合再利用し、partialと旧2条件の出力は保持する。実装SHAの変わった旧planを新コードへ付け替えない。
 
 Macで新4条件18件を含むSemantic系stdlib63件、Python10ファイルAST、shell構文、4条件のplan-only表示が成功。4armの重みidentity・同入力/予算hash照合・3GPU配布・旧2arm契約、summaryの2×2差、6読み出し×6群×11class CSV、smoke-only停止、評価失敗時に親成功印を出さないこと、follow/新logprefix・待機条件の実測ETAを確認した。重み付きCEのR/S合同平均と逐次勾配一致、all-one通常CE一致・一律重み倍率相殺、ignore／無ラベルStream、実encoder/LSTM/head更新、新4条件のnative評価fixtureはサーバーCPU数値テストへ追加した。新4条件の実GPUsmoke・学習・所要時間・精度はまだ未測定で、今回Macから学習は起動していない。
+
+
+## 142. M3ED UCityのRGB・event・hあり／なし4分割動画（2026-12-11、既存予測の編集）
+
+ユーザーが再転送した `~/Downloads/sequence_retention_review_20261209/` から、既存UCity動画のT32パネルを選んで2×2へ再配置した。[入出力・SHA・配置・時計照合](evaluation_records/20261211_m3ed_four_panel_video.json)。新しい実験精度や推論結果ではない。対象は `E1_b12_skip_seq32` E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32、M3ED共通train3／公開val2、seed0。T512や重み付きCE共同微調整のモデルではない。
+
+| 上段左 | 上段右 |
+| --- | --- |
+| RGB参照（モデルへ入力しない） | GEPイベント入力 |
+| 下段左：hあり、推論でもLSTM状態保持＋h専用head | 下段右：hなし、encoder-only z＋z専用head |
+
+同じStage1モデルからの読み出しであることをbackbone SHAで確認した。z/hのheadはそれぞれ別に学習したもの。元は `runs/m3ed_semantic_ucity_small_loop_sequence_retention/render-53ab4f2acba442ae807a5fbaefe5af81/comparison.mp4`、元動画SHA `435f15c6723fc62096a0b19061dc36847d9fa78ab8f51a41ba716daced549c90` とplan SHAをmanifest照合した。RGB/eventは各上段640x418、T32 h/zはy836の中央／左640x418を使い、元の条件名・フレーム指標見出しを維持する。旧onset-reset比較の「両枝が状態更新」文言を含むfooter第1行は除き、活動量・色凡例・グラフを残した。
+
+出力 `/Users/at/project/research/EventState/outputs/sequence_retention_four_panel_20261211/m3ed_ucity_T32_rgb_event_h_vs_z.mp4`、1280x932、H.264、60.68秒、1,517フレーム、50,397,660 bytes。SHA `828cde947c2daa723ba1881d8d463646fb77be6d8646003e1b7b0a38573c1ed8`。元の全packet PTS／frame数と一致、15秒の書出しframeを目視確認。内容のnative入力区間はsource252.56–313.20秒（60.64秒）で、元動画の終端frame込みcontainer長60.68秒を維持した。ffmpegによるcrop／再圧縮のみ、新しい推論・学習・定量再評価は行っていない。元フォルダーは不変、編集レシピとmanifestも出力先へ保存した。
+
+同日、ユーザーのRGB/BGR順の指摘を受け、RGB参照パネルのみR/B交換した `_rgb_corrected.mp4` を追加した。イベント／Semantic予測／凡例にはチャンネル交換を適用せず、元3x3動画から再編集。修正版も1280x932・60.68秒・1,517フレーム、元全PTSと一致し、1秒frameを目視確認。[記録JSON](evaluation_records/20261211_m3ed_four_panel_video.json)の `preferred_output` を修正版とし、元出力と補正内容・SHAを両方保存した。今回の原HDF5／prepared PNGは未取得のため、raw色規約や準備時の取り違えまでは確定しない。学習・教師・予測値の再計算は行っていない。
+
+
+## 143. M3ED RGB/BGR監査：教師抽出・Stage1へ波及するコード経路を確認（2026-12-11、実cache照合待ち）
+
+ユーザーが動画表示に限る問題か、教師特徴／Stage1へ影響しないかを確認依頼。[詳細監査](m3ed_rgb_color_audit_20261211.md)、[根拠・source SHA・確認境界](evaluation_records/20261211_m3ed_rgb_color_audit.json)。新しい精度結果ではない。参照は `E1_b12_skip_seq32` E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32、M3ED共通train3／公開val2・seed0、教師cache `/home/iASL/Arata_repo/dataset/m3ed_cache/dinov3_vits16_640x352` を使う共通Stage1系統。対象原画像とtoken実体はMacにない。raw HDF5はユーザー回答で現在参照不可、sig-gpu5のSSH認証も通らないため実cache由来の直接判定は未了。
+
+コード／一次情報：公式M3ED converterはcv_bridgeの既定passthrough/OpenCVの3ch BGRをHDF5へ無交換保存する。現 `prepare_m3ed.py:380–393` はそれをremap後、同249行でPIL PNGへ無交換保存する。教師generatorは `aligned_rgb` の同PNGを `cache_dinov3_features.py:500–509` でRGBとして読み、RGB mean/stdで正規化してDINOへ入力する。`m3ed.py:357,495` から実cacheのpatch_tokensを読み、`engine.py:219–226,569` でStage1の蒸留targetへ渡す。オンライン教師も同画像経路に交換処理がない。よって当標準経路で作ったcacheには表示以外へ波及する欠陥がある。既存各cacheがこの作り方か、教師差／精度差がどの程度かまでは未実証。
+
+metadataの `color_space=RGB` は固定宣言で画素由来の検査ではない。このM3ED cache生成器はsource画像pathを保存するが入力画像hashやR/B変換履歴がなく、通常のモデル／grid／正規化照合だけでは検出できない。既存の高い教師cosineもそのtargetとの一致を示すだけで、正しい色順の保証にはならない。原画像修正だけで既存cacheやStage1重みが直るわけではない。
+
+| 対象 | 今回の範囲判定 |
+| --- | --- |
+| M3ED教師token／Stage1 E0/E1/E2・配置／skip／mask／系列長等 | 影響cacheを使えば蒸留targetへ波及。既存Stage1由来の下流・追加学習も初期値依存が残る |
+| 学生GEP／活動量・正規化統計 | 生イベントx/y/t/pから独立に作るためカメラRGBの色順から直接変わる経路なし |
+| M3ED Semantic／Depth／pose target | 公式整数predictions／配列を整合・変換する経路。誤ったprepared RGBから今回生成していない |
+| DSEC | cv2.imread→cv2.imwrite→PILの規約が対応し、同じM3ED固有の保存欠陥は未検出。全DSEC cacheの実体監査済みという意味ではない |
+
+実体照合用に `tools/audit_m3ed_teacher_color.py` を追加。実checkpoint configからprepared/cache/教師重みを取得し、train3の非初期中間frame各1枚で、現PNG／R-B交換PNGを同じDINOへ入力して実tokenとのRMSE/MAE/cosを測る。既定CPU4threads、既存pinned DINO checkout／重みだけ使用しネット取得禁止、Stage1 checkpointはmmapでconfigを読む。教師SHA／metadata／timestamp／sourcepathと入力前後hashを照合。出力 `outputs/m3ed_teacher_color_audit_20261211` のreportと候補画像だけを書き、既存画像/cache/checkpointは不変、既存出力への上書きも拒否する。
+
+Macで18件のstdlib検査（候補一致4分類・閾値・固定sample・metadata・既存出力／symlink保全・ML未import）と2ファイルAST、helpが成功。実特徴抽出／cache数値照合は未実行。`as_stored_png_match` は現PNG由来との整合、`rb_swapped_png_match` は交換候補との整合で、rawがないままの正色認定や全cache保証ではない。
+
+研究上の扱い：M3EDの結論を正しいRGB教師条件の証拠とする解釈は実体監査まで保留する。同cacheを共有した相対比較の記録は残るが、正色教師での順位／効果量は未確認。この件だけでLSTM長期保持の不調の全原因と断定しない。旧結果は消さず、影響が確認された場合だけ新rootのRGB／教師cacheと基準条件からの再評価を設計する。今回は既存データ修正・再学習・実行中ジョブ停止はしていない。

@@ -1,0 +1,77 @@
+{
+  "audit_date_jst": "2026-12-11",
+  "dataset": "M3ED",
+  "seed": 0,
+  "reference_condition": "E1_b12_skip_seq32",
+  "split": "common train3 / public val2",
+  "purpose": "Determine whether RGB/BGR display issue can also affect teacher extraction and Stage1",
+  "finding": "Official three-channel BGR raw -> PIL PNG without swap -> RGB-assumed DINO input -> cached teacher tokens -> Stage1 distillation is a confirmed code path. Actual sampled cache provenance is not yet measured.",
+  "source_revision_before_audit": "ca5a7d2",
+  "source_sha256": {
+    "tools/prepare_m3ed.py": "ea39f3fac90e8dc05b31c46816d70b2bb325dfb9e736b5f358be4a7061ed3553",
+    "tools/cache_m3ed_dinov3_features.py": "7106b7692bfead29f7db2da2bdb6cae2612ec6261c08f3fffaba974749ced112",
+    "tools/cache_dinov3_features.py": "69ba8c8747ddbf74faac0878cf29843dd215253303d640bc0f99175bb30c18c7",
+    "event_state/data/m3ed.py": "aa6c18124392c2687a275d0274a168fd799c595ab76b1c8c02150395a88a3a95",
+    "event_state/training/engine.py": "cacdc83e7e7a0c80f6bb93b23ce23930dbb57b936d1215d614dccc960f04394b",
+    "tools/render_activity_comparison.py": "622e1cc22bebefc094d8abb3add6fd54219a401c6f4683bcf5f4cf3f1ab25bed",
+    "tools/prepare_m3ed_downstream.py": "59892452609fa2d08952d7dc94205c5e5b0e2aaaef459cd2de104eb27c08c9c7",
+    "tools/prepare_dsec.py": "fd5e30096e92cb8ce77ffa8858509d28bff8cdcbe4830b46456c263ada83b03e",
+    "tools/audit_m3ed_teacher_color.py": "79a4d1d895694e727afb9c6c8159249b5c411f77941fa35e0900bccba9a6b17b"
+  },
+  "official_sources": [
+    "https://github.com/daniilidis-group/m3ed/blob/main/build_system/bag_processing/rosbag2hdf5.py#L573",
+    "https://github.com/ros-perception/vision_opencv/blob/noetic/cv_bridge/python/cv_bridge/core.py#L93",
+    "https://raw.githubusercontent.com/facebookresearch/dinov3/adc254450203739c8149213a7a69d8d905b4fcfa/README.md"
+  ],
+  "expected_paths": {
+    "prepared": "/home/iASL/Arata_repo/dataset/m3ed_cache/half_dagr",
+    "teacher_cache": "/home/iASL/Arata_repo/dataset/m3ed_cache/dinov3_vits16_640x352",
+    "checkpoint": "/home/iASL/Arata_repo/EventState/outputs/stage1_sequence_length_full_20261208/m3ed_E1_b12_skip_seq32_w1/checkpoints/step_00010000.pt"
+  },
+  "actual_cache_feature_comparison_performed": false,
+  "raw_hdf5_compared": false,
+  "raw_availability": "User stated original M3ED HDF5 is currently inaccessible on 2026-12-11",
+  "server_access": "Earlier read-only SSH attempt failed authentication; current server artifact contents not directly available to assistant",
+  "limits": [
+    "Current official converter source does not prove the producer commit of a particular historical raw file",
+    "RGB metadata field is a declaration, not pixel provenance verification",
+    "Existing M3ED teacher generator stores image path but not source image content hash",
+    "High projected teacher cosine does not validate teacher input color order",
+    "No effect size on accuracy or explanation of all temporal-memory failures is established"
+  ],
+  "scope": {
+    "conditionally_affected": [
+      "M3ED DINO teacher features",
+      "Stage1 encoder and temporal weights using those targets",
+      "downstream models initialized from affected Stage1"
+    ],
+    "no_direct_camera_rgb_dependency": [
+      "GEP event input and activity statistics",
+      "official integer Semantic target import",
+      "official depth and pose target import"
+    ],
+    "dsec": "Separate cv2 read/write plus PIL decoding path; corresponding no-swap defect not found"
+  },
+  "preservation": {
+    "existing_data_modified": false,
+    "existing_teacher_cache_modified": false,
+    "existing_checkpoints_modified": false,
+    "training_started": false,
+    "running_training_stopped": false
+  },
+  "next_check": {
+    "tool": "tools/audit_m3ed_teacher_color.py",
+    "device": "cpu",
+    "threads": 4,
+    "samples": "one noninitial midpoint frame per Stage1 train sequence",
+    "method": "Compare actual cached tokens to recomputed as-stored PNG and R/B-swapped PNG candidates using matching DINO weights, metadata, and declared numeric thresholds",
+    "interpretation": "Candidate match identifies consistency with stored tokens; raw physical color correctness remains a separate inference"
+  },
+  "validation": {
+    "stdlib_tests": 18,
+    "stdlib_passed": true,
+    "ast_files": 2,
+    "help_without_ml_imports": true,
+    "ml_or_real_cache_tests_on_mac": false
+  }
+}

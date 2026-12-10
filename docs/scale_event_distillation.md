@@ -1,5 +1,7 @@
 # ScaleEvent に合わせた z/h 蒸留
 
+2026-12-11、RGB/BGR教師入力監査（台帳§143、docs/m3ed_rgb_color_audit_20261211.md）。公式M3EDの3ch BGR配列をprepare_m3edが無交換でPIL PNGへ保存し、同PNGを教師抽出がRGBとして読む経路を確認。実cacheが当経路ならStage1全条件へ波及し、動画だけの補正では解消しない。既存教師cosの高さは入力色順の保証でない。rawはユーザー回答で参照不可、実cache照合は未了。CPUの読み取り監査を実装し現PNG/RB交換候補と実tokenの一致を測るが、旧データ/重み/ジョブは変更しない。M3EDで正しいRGB教師としての解釈は確認待ち。GEP/活動統計・公式整数targetsの直接経路と、DSECの対応するcv2入出力は分ける。新精度・影響量は未測定。
+
 2026-12-10、Semantic共同微調整の通常CE/road・background0.5他1.0×keep/resetの4条件を実装（台帳§141、docs/semantic_class_weight_study.md）。元T32 E1/h-head共通、smoke3→各1,000更新64k窓・同入力/labels/予算hash、FP32・最大3GPU、R/S全有効GT重み和で正規化。全群/全class・同headreset・自然ROI保持/退出FPを通常指標で評価、class別CE寄与も保存。RGB特徴蒸留Stage1は変更せず、Semantic誤差をencoder/LSTM/headへ戻す別のtask-adaptation比較。新GPU学習/精度は未実測。以下の相談・未実装は当時の履歴。
 
 2026-12-10、長系列3条件のStage1集約を受領（台帳§140）。全3で625成功更新/skip0/640k窓、encoder/LSTM/h射影器に非ゼロ勾配。直近loss T32 .060503、T512d32 .059920、full .059975、射影cos .979832/.980027/.980008。fullのLSTM勾配はd32よりmedian約12.18%/p95約37.28%大きいが、蒸留／下流の優位性は得られない。lossと射影cosは現行正規化cosine＋二乗L2の定義でloss≃3(1−cos)と結びつき、独立証拠ではない。射影前cos約.72は座標変換前の一致度で、射影器だけ学習／保持能力なしの証拠とはしない。群normは全窓lossの合成なので遠距離勾配やunderflowは未切分け。次は末尾だけのlossから過去z/状態への時間別勾配と同自然ROI保持/退出を調べ、必要なら小規模FP32対照という診断候補。新学習／GPU処理は未実装・未起動。以下のStage1未受領は当時の履歴。
