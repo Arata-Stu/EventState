@@ -16,6 +16,7 @@ from event_state.activity_quantiles import canonical_sha256
 from event_state.evaluation import semantic_joint_evaluation as evaluation
 from event_state.segmentation.head import EventStateSegmentationHead
 from tools import eval_m3ed_semantic_joint as worker
+from tools.semantic_joint_protocol import make_arms
 
 
 def selected(sequence="fixture",episode_id="fixture_episode"):
@@ -127,12 +128,17 @@ def test_full_metrics_target_digest_matches_int64_source_and_supports_zero_class
     assert a["groups"]["all"]["frames"]==2 and a["groups"]["all"]["car_recall"]==.5
     assert a["groups"]["all"]["car_false_positive_rate"]==1.
     assert a["groups"]["p80_100"]["mIoU"] is None
+    assert a["groups"]["all"]["class_IoU_by_name"]["car"]==pytest.approx(1/3)
+    assert a["groups"]["all"]["car_precision"]==.5
+    assert all(v is None for v in a["groups"]["p80_100"]["class_IoU_by_name"].values())
 
 
-def test_complete_evaluation_processes_unlabeled_inputs_and_exact_episode_support(tmp_path,monkeypatch):
+@pytest.mark.parametrize("condition", ("keep", "ce_keep", "ce_reset", "weighted_keep", "weighted_reset"))
+def test_complete_evaluation_processes_unlabeled_inputs_and_exact_episode_support(tmp_path,monkeypatch,condition):
     import event_state.dense.source as source
     import event_state.activity_reporting as reporting
     sequences=["seq_a","seq_b"];index=Index(sequences)
+    keep=condition.endswith("keep")
     scenes=[selected(s,"episode_"+s) for s in sequences]
     for s in sequences:
         (tmp_path/s).mkdir();(tmp_path/s/"metadata.json").write_text("{}")
@@ -147,7 +153,8 @@ def test_complete_evaluation_processes_unlabeled_inputs_and_exact_episode_suppor
         def step(self,frame,**kwargs):
             self.calls.append((frame["sequence_name"],frame["timestamp"],kwargs))
             prediction=np.full((2,2),8,np.uint8)
-            return dict(continuous=prediction,frame_reset=prediction,**({"onset_reset":prediction} if kwargs["onset_active"] else {}))
+            return dict(frame_reset=prediction,**({"continuous":prediction} if keep else {}),
+                **({"onset_reset":prediction} if kwargs["onset_active"] else {}))
     def prepared(root,sequence,cfg,dataset):
         for i,t in enumerate(index.timestamps(sequence),1):
             yield dict(sequence_name=sequence,frame_index=i,timestamp=t,previous_timestamp=t-40000,event_count=5)
@@ -158,15 +165,24 @@ def test_complete_evaluation_processes_unlabeled_inputs_and_exact_episode_suppor
         samples_targets_sha256=hashlib.sha256(json.dumps(sorted([[s,t,digest[s][t]] for s,t in keys]),separators=(",",":")).encode()).hexdigest(),
         activity_assignments_sha256=canonical_sha256([[s,t,125.,"p00_20"] for s,t in sorted(keys)]),
         validity_support_sha256=canonical_sha256([[s,t,4] for s,t in sorted(keys)]))
-    plan=dict(split=dict(validation=sequences),arms=dict(keep=dict(condition_id="fixture",label="E1 Encoder＋LSTM")),
+    arm=(dict(condition_id="fixture",label="E1 Encoder＋LSTM") if condition=="keep" else
+         dict(make_arms(True)[condition],condition_id="fixture"))
+    plan=dict(split=dict(validation=sequences),arms={condition:arm},
         scenes=scenes,fixed_rois={s:[0,0,1,1] for s in sequences},source=dict(receipt=dict(comparison_hashes=hashes)))
     stream=io.StringIO();backend=Backend();progress=worker.Progress(None,6,"fixture")
-    result=worker.evaluate(plan,"keep",backend,index,progress,csv.DictWriter(stream,fieldnames=worker.columns("keep")))
+    result=worker.evaluate(plan,condition,backend,index,progress,csv.DictWriter(stream,fieldnames=worker.columns(condition)))
     rows=list(csv.DictReader(io.StringIO(stream.getvalue())))
     assert result["native_inputs_total"]==6 and result["scored_frames"]==4 and len(rows)==6
     assert [v[1] for v in backend.calls]==[40000,80000,120000]*2
-    assert rows[1]["gt_available"]=="False" and rows[1]["continuous_full_frame_mIoU"]==""
-    assert rows[1]["onset_reset_before_this_input"]=="True"
+    assert rows[1]["gt_available"]=="False" and rows[1]["frame_reset_full_frame_mIoU"]==""
+    assert rows[1]["onset_reset_before_this_input"]==str(keep)
+    requested=("continuous","frame_reset") if keep else ("frame_reset",)
+    assert set(result["full_validation"]["policies"])==set(requested)
+    for policy in requested:
+        for group in evaluation.GROUPS:
+            metrics=result["full_validation"]["policies"][policy]["groups"][group]
+            assert set(metrics["class_IoU_by_name"])==set(evaluation.CLASS_NAMES)
     for episode in result["episodes"].values():
         assert episode["full_frame"]["processed_frames"]==3
-        assert episode["roi"]["groups"]["recovery"]["metrics"]["fixture_h_keep"]["car_false_positive_rate"]==1.
+        key="fixture_h_keep" if keep else "fixture_h_frame_reset"
+        assert episode["roi"]["groups"]["recovery"]["metrics"][key]["car_false_positive_rate"]==1.

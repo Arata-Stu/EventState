@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import csv
 from datetime import datetime, timedelta, timezone
 import fcntl
 import math
@@ -22,8 +23,10 @@ from tools.b3_skip_progress import launch_and_follow
 from tools.common_depth_parallel import parse_gpus, run_parallel
 from tools.placement_gpu import idle_placement_gpus
 from tools.semantic_joint_protocol import (
-    DEFAULT_PRECISION, GROUPS, POLICIES, SOURCE, STAMP, STUDY, TRAIN, VALIDATION, activity_manifest_file_sha256, checked_artifact,
-    compare_training, label, read, save, sha256_file, validate_plan, verify_plan_files,
+    CLASS_NAMES, CLASS_WEIGHT_STAMP, CLASS_WEIGHT_STUDY,
+    DEFAULT_PRECISION, GROUPS, SOURCE, STAMP, STUDY, TRAIN, VALIDATION,
+    activity_manifest_file_sha256, checked_artifact, compare_training,
+    make_arms, plan_arm_keys, read, save, sha256_file, validate_plan, verify_plan_files,
 )
 
 JST = timezone(timedelta(hours=9))
@@ -34,7 +37,9 @@ def parser():
     mode = p.add_mutually_exclusive_group()
     for name in ("execute", "follow", "watch", "status", "preflight", "plan"):
         mode.add_argument("--" + name, action="store_true")
-    p.add_argument("--tag", default=STAMP)
+    p.add_argument("--class-weight-study", action="store_true",
+                   help="Compare ordinary/weighted CE x keep/reset with four matched arms")
+    p.add_argument("--tag")
     p.add_argument("--gpus", type=parse_gpus, default=parse_gpus("0,1,2"))
     p.add_argument("--steps", type=int, default=1000)
     p.add_argument("--smoke-steps", type=int, default=3)
@@ -50,12 +55,14 @@ def parser():
 
 
 def configure(a):
+    a.tag = a.tag or (CLASS_WEIGHT_STAMP if a.class_weight_study else STAMP)
     if (not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", a.tag)
             or min(a.steps, a.smoke_steps) < 1 or not 1 <= a.interval <= 60
             or any(not math.isfinite(x) or x <= 0 for x in (a.encoder_lr, a.head_lr))):
         raise ValueError("Use a safe tag, positive steps/LRs and interval in [1,60]")
     a.review_root, a.data_root = a.review_root.expanduser().resolve(), a.data_root.expanduser().resolve()
-    a.output = ROOT / f"outputs/semantic_joint_{a.tag}"
+    prefix = "semantic_class_weight" if a.class_weight_study else "semantic_joint"
+    a.output = ROOT / f"outputs/{prefix}_{a.tag}"
     return a
 
 
@@ -105,7 +112,8 @@ def build_plan(a):
             "event_state/models/event_state.py", "event_state/models/temporal/stages.py",
             "event_state/evaluation/sequence_retention_metrics.py")}
         assets.update(implementation)
-        plan = dict(study=STUDY, version=1, project_root=str(ROOT), data_root=str(a.data_root),
+        plan = dict(study=CLASS_WEIGHT_STUDY if a.class_weight_study else STUDY,
+            version=1, project_root=str(ROOT), data_root=str(a.data_root),
             source=dict(condition=SOURCE, checkpoint=receipt["checkpoint"], backbone_sha256=receipt["backbone_sha256"],
                 head=receipt["head"], head_sha256=receipt["head_sha256"], head_config=str(head_config_path),
                 head_config_sha256=receipt["head_config_sha256"], receipt=receipt), paths=paths,
@@ -126,7 +134,11 @@ def build_plan(a):
                 primary=dict(keep="continuous", reset="frame_reset"),
                 keep_controls=["frame_reset", "natural_episode_onset_reset"],
                 source_frozen_reference="descriptive; task-adapted model is not a frozen generic representation"),
-            arms={policy: dict(condition_id="E1_b12_skip_semft_" + policy, label=label(policy)) for policy in POLICIES})
+            arms=make_arms(a.class_weight_study))
+        if a.class_weight_study:
+            plan["training"]["loss"] = "Per-arm class-weighted Semantic CE sum / sum of target weights in R1+S1"
+            plan["evaluation"]["class_names"] = list(CLASS_NAMES)
+            plan["evaluation"]["class_weights"] = "none; ordinary unweighted IoU for all 11 classes and activity groups"
     verify_plan_files(plan)
     return plan
 
@@ -169,15 +181,17 @@ def dispatch(a, plan, phase, lock_fd, trained=None):
     verify_plan_files(plan)
     plan_path = a.output / "plan.json"
     complete, jobs = {}, []
-    for policy in POLICIES:
+    arms = plan_arm_keys(plan)
+    for policy in arms:
         run = find_completed(a.output, plan_path, phase, policy)
         if run is not None:
             complete[policy] = run
-            print(f"[{plan['arms'][policy]['condition_id']}] {label(policy)} | {phase}: verified existing artifact", flush=True)
+            print(f"[{plan['arms'][policy]['condition_id']}] {plan['arms'][policy]['label']} | {phase}: verified existing artifact", flush=True)
             continue
         run = a.output / phase / policy / ("attempt-" + uuid4().hex)
         job = dict(name=phase + "_" + policy, policy=policy, phase=phase, run=run,
-                   label=plan["arms"][policy]["condition_id"] + " " + label(policy), kind="semantic", remaining_cache_bytes=0)
+                   label=plan["arms"][policy]["condition_id"] + " " + plan["arms"][policy]["label"],
+                   kind="semantic", remaining_cache_bytes=0)
         if trained is not None:
             job["checkpoint"] = trained[policy] / "checkpoint.pt"
         jobs.append(job)
@@ -196,43 +210,110 @@ def dispatch(a, plan, phase, lock_fd, trained=None):
         except Exception:
             report_worker_failure_logs(jobs, state_dir)
             raise
-    if set(complete) != set(POLICIES):
+    if set(complete) != set(arms):
         raise RuntimeError("One comparison arm did not finish")
     verify_plan_files(plan)
     if phase != "evaluation":
-        compare_training(*(read(complete[p] / "training_summary.json") for p in POLICIES),
-                         steps=plan["training"]["smoke_steps" if phase == "smoke" else "steps"])
+        reports = {p: read(complete[p] / "training_summary.json") for p in arms}
+        compare_arm_training(plan, reports, steps=plan["training"]["smoke_steps" if phase == "smoke" else "steps"])
     return complete
 
 
+def compare_arm_training(plan, reports, *, steps):
+    arms = plan_arm_keys(plan)
+    budget = None
+    for key in arms:
+        report = reports[key]
+        budget = compare_training(reports[arms[0]], report, steps=steps)
+        if plan["study"] == CLASS_WEIGHT_STUDY:
+            arm = plan["arms"][key]
+            if (report.get("class_weights") != arm["class_weights"]
+                    or report.get("loss_name") != arm["loss_name"]
+                    or report.get("loss_normalization") != arm["normalization"]):
+                raise ValueError("Training loss weights/normalization differ from the specified arm")
+    return budget
+
+
 def summarize(plan, trained, evaluated):
-    budget = compare_training(*(read(trained[p] / "training_summary.json") for p in POLICIES), steps=plan["training"]["steps"])
-    reports = {p: read(evaluated[p] / "report.json") for p in POLICIES}
+    arms = plan_arm_keys(plan)
+    training = {p: read(trained[p] / "training_summary.json") for p in arms}
+    budget = compare_arm_training(plan, training, steps=plan["training"]["steps"])
+    reports = {p: read(evaluated[p] / "report.json") for p in arms}
     for policy, report in reports.items():
         if (report.get("condition") != plan["arms"][policy]
                 or report.get("checkpoint_sha256") != sha256_file(trained[policy] / "checkpoint.pt")
                 or Path(report.get("checkpoint", "")).resolve() != (trained[policy] / "checkpoint.pt").resolve()
                 or report.get("training") != read(trained[policy] / "training_summary.json")):
             raise ValueError("Evaluation did not use this arm's verified final checkpoint and trained head")
-    keep = reports["keep"]["full_validation"]["policies"]
-    reset = reports["reset"]["full_validation"]["policies"]
     # Check exact target/timestamp/activity support, not only equal score counts.
     hashes = ("samples_sha256", "samples_targets_sha256", "activity_assignments_sha256", "validity_support_sha256")
-    reference = keep["continuous"]["activity_evaluation"]
-    for report in (keep["frame_reset"], reset["frame_reset"]):
-        other = report["activity_evaluation"]
-        if any(reference[key] != other[key] for key in hashes):
-            raise ValueError("Evaluation arms use different samples, labels, activity or pixel support")
+    reference = None
+    for report in reports.values():
+        for readout in report["full_validation"]["policies"].values():
+            other = readout["activity_evaluation"]
+            if reference is None:
+                reference = other
+            elif any(reference[key] != other[key] for key in hashes):
+                raise ValueError("Evaluation arms use different samples, labels, activity or pixel support")
     def scores(report):
         return {g: report["groups"][g]["mIoU"] for g in GROUPS}
-    primary, same_reset, reset_trained = scores(keep["continuous"]), scores(keep["frame_reset"]), scores(reset["frame_reset"])
-    return dict(study=STUDY, version=1, training_budget=budget, source=plan["source"],
+    def difference(left, right, scale=100):
+        return {g: scale * (left[g] - right[g]) if left[g] is not None and right[g] is not None else None for g in GROUPS}
+    def paired(keep_key, reset_key):
+        keep = reports[keep_key]["full_validation"]["policies"]
+        reset = reports[reset_key]["full_validation"]["policies"]
+        primary, same_reset, reset_trained = scores(keep["continuous"]), scores(keep["frame_reset"]), scores(reset["frame_reset"])
+        return dict(keep_primary=primary, keep_same_head_reset=same_reset, reset_trained_primary=reset_trained,
+                    history_gain_pp=difference(primary, same_reset),
+                    keep_vs_reset_training_pp=difference(primary, reset_trained))
+    if plan["study"] == CLASS_WEIGHT_STUDY:
+        ordinary, weighted = paired("ce_keep", "ce_reset"), paired("weighted_keep", "weighted_reset")
+        effects = {key: difference(weighted[key], ordinary[key], 1 if key.endswith("_pp") else 100) for key in ordinary}
+        comparison = dict(ce=ordinary, weighted_ce=weighted, weighted_minus_ce_pp=effects)
+    else:
+        comparison = paired("keep", "reset")
+    return dict(study=plan["study"], version=1, training_budget=budget, source=plan["source"],
         arms={p: dict(**plan["arms"][p], training=str(trained[p]), evaluation=str(evaluated[p]),
-                     report=reports[p]) for p in POLICIES},
-        comparison=dict(keep_primary=primary, keep_same_head_reset=same_reset, reset_trained_primary=reset_trained,
-            history_gain_pp={g:100*(primary[g]-same_reset[g]) for g in GROUPS},
-            keep_vs_reset_training_pp={g:100*(primary[g]-reset_trained[g]) for g in GROUPS}),
+                     report=reports[p]) for p in arms}, comparison=comparison,
         caveat="Task-adapted Semantic comparison; pseudo-labels, seed0; episode/ROI are not tracked instances.")
+
+
+def write_comparison_tables(output, summary):
+    """Export ordinary, unchanged evaluation scores for every class and group."""
+    if summary["study"] != CLASS_WEIGHT_STUDY:
+        return
+    fields = ["condition_id", "condition_name", "readout", "group", "mIoU_percent", "car_precision_percent",
+              "car_recall_percent", *[f"IoU_{name}_percent" for name in CLASS_NAMES]]
+    def percent(value):
+        return None if value is None else 100 * value
+    with (output / "comparison.csv").open("w", newline="", encoding="utf-8") as stream:
+        writer = csv.DictWriter(stream, fieldnames=fields)
+        writer.writeheader()
+        for arm in summary["arms"].values():
+            for policy, report in arm["report"]["full_validation"]["policies"].items():
+                for group, metrics in report["groups"].items():
+                    writer.writerow(dict(condition_id=arm["condition_id"], condition_name=arm["label"],
+                        readout=policy, group=group, mIoU_percent=percent(metrics["mIoU"]),
+                        car_precision_percent=percent(metrics.get("car_precision")),
+                        car_recall_percent=percent(metrics.get("car_recall")),
+                        **{f"IoU_{name}_percent": percent(value) for name, value in zip(CLASS_NAMES, metrics["class_IoU"])}))
+    lines = ["M3ED公開val2 | 全体・Q1〜Q5 mIoU (%) | E1 Encoder＋LSTM（h蒸留）・12層後スキップ",
+             "条件ID / 読み出し                              全体       Q1       Q2       Q3       Q4       Q5"]
+    def formatted(values, scale=100):
+        return " ".join(f"{scale * values[g]:8.3f}" if values[g] is not None else "      NA" for g in GROUPS)
+    for arm in summary["arms"].values():
+        lines.append(arm["condition_id"] + " " + arm["label"])
+        for policy, report in arm["report"]["full_validation"]["policies"].items():
+            lines.append(f"  {policy:24}" + formatted({g: report["groups"][g]["mIoU"] for g in GROUPS}))
+    for name in ("ce", "weighted_ce"):
+        comp = summary["comparison"][name]
+        lines.extend([f"{name} 履歴効果 (pt)       " + formatted(comp["history_gain_pp"], 1),
+                      f"{name} keep学習−reset学習 (pt) " + formatted(comp["keep_vs_reset_training_pp"], 1)])
+    lines.append("重み付き−通常：keep主評価 (pt) " + formatted(summary["comparison"]["weighted_minus_ce_pp"]["keep_primary"], 1))
+    lines.append(f"全11クラス×全6群のIoU・車precision/recall: {output / 'comparison.csv'}")
+    text = "\n".join(lines) + "\n"
+    (output / "comparison.txt").write_text(text, encoding="utf-8")
+    print(text, flush=True)
 
 
 def execute(a, plan):
@@ -256,18 +337,23 @@ def execute(a, plan):
             subprocess.run([sys.executable, "-m", "pytest", "-q", "tests/test_semantic_joint_training_server.py",
                             "tests/test_semantic_joint_evaluation_server.py"], cwd=ROOT, check=True,
                            env={**os.environ, "CUDA_VISIBLE_DEVICES": ""})
-            monitor = subprocess.Popen([sys.executable,"-u","-m","tools.run_semantic_joint","--watch",
-                "--tag",a.tag,"--gpus",",".join(a.gpus),"--interval",str(a.interval),"--parent-pid",str(os.getpid())], cwd=ROOT)
+            monitor_command = [sys.executable,"-u","-m","tools.run_semantic_joint","--watch",
+                "--tag",a.tag,"--gpus",",".join(a.gpus),"--interval",str(a.interval),"--parent-pid",str(os.getpid())]
+            if a.class_weight_study:
+                monitor_command.append("--class-weight-study")
+            monitor = subprocess.Popen(monitor_command, cwd=ROOT)
             dispatch(a, plan, "smoke", lock.fileno())
             if a.smoke_only:
                 save(a.output / "status.json", dict(phase="smoke_complete", pid=os.getpid(), finished_at=time.time()))
-                print("Both smoke arms passed. Full training/evaluation not launched.", flush=True)
+                print(f"All {len(plan['arms'])} smoke arms passed. Full training/evaluation not launched.", flush=True)
                 return 0
             trained = dispatch(a, plan, "full", lock.fileno())
             evaluated = dispatch(a, plan, "evaluation", lock.fileno(), trained)
-            save(a.output / "summary.json", summarize(plan, trained, evaluated))
+            summary = summarize(plan, trained, evaluated)
+            save(a.output / "summary.json", summary)
+            write_comparison_tables(a.output, summary)
             save(a.output / "status.json", dict(phase="complete", pid=os.getpid(), finished_at=time.time()))
-            (a.output / "_SUCCESS").write_text("Both exact-budget joint training arms and native evaluations verified.\n")
+            (a.output / "_SUCCESS").write_text("All exact-budget joint training arms and native evaluations verified.\n")
             print(f"Completed matched Semantic joint fine-tuning: {a.output}/summary.json", flush=True)
             return 0
         except BaseException as error:
@@ -292,31 +378,53 @@ def snapshot(output, slots, now):
     phase = status["phase"]
     if phase in ("complete", "failed", "smoke_complete"):
         return [f"Semantic共同微調整：{phase} | {output}"], True
-    lines = [f"Semantic共同微調整：{phase}、並列上限{min(slots,2)} GPU"]
+    jobs = status.get("jobs", {})
+    weighted = output.name.startswith("semantic_class_weight_") or any("_weighted_" in job or "_ce_" in job for job in jobs)
+    arms = make_arms(weighted)
+    slots = min(slots, len(arms))
+    lines = [f"Semantic共同微調整：{phase}、並列上限{slots} GPU"]
     directory = Path(status.get("dispatch", output / "not-yet-dispatched"))
-    estimates, total = [], len(status.get("jobs", {}))
-    for job, run in status.get("jobs", {}).items():
-        policy = job.rsplit("_",1)[-1]
+    estimates, queued, full_durations, unknown = [], [], {}, False
+    for job, run in jobs.items():
+        key = job.removeprefix(phase + "_")
+        arm = arms.get(key)
+        if arm is None:
+            raise ValueError(f"Unknown joint progress arm: {job}")
+        policy = arm.get("policy", key)
+        title = arm["condition_id"] + " " + arm["label"]
         entry = directory / (job + ".status.json")
         if (Path(run) / "_SUCCESS").is_file():
-            lines.append(f"  {label(policy)} | 完了")
-            estimates.append(0.)
+            lines.append(f"  {title} | 完了")
         elif entry.is_file():
             state = read(entry)
             remaining = state.get("remaining_seconds")
-            detail = state.get("phase", "実行中")
+            detail = state.get("state", state.get("phase", "実行中"))
             if isinstance(remaining,(int,float)) and math.isfinite(remaining) and remaining >= 0:
                 estimates.append(remaining)
+                completed = state.get("successful_updates", state.get("completed_inputs", 0))
+                total = state.get("total_updates", state.get("total_inputs", 0))
+                if total > completed > 0:
+                    full_durations.setdefault(policy, []).append(remaining * total / (total - completed))
                 finish=datetime.fromtimestamp(now+remaining,JST)
                 detail += f" | 現工程残り約{remaining/3600:.2f}時間、{finish:%m/%d %H:%M} JST見込み（今回の実測）"
             else:
+                unknown = True
                 detail += " | 残り時間を計測中"
-            lines.append(f"  E1_b12_skip_semft_{policy} {label(policy)} | {detail}")
+            lines.append(f"  {title} | {detail}")
         else:
-            lines.append(f"  E1_b12_skip_semft_{policy} {label(policy)} | GPU待ち／起動待ち")
-    if total and len(estimates)==total:
-        seconds=max(estimates) if slots >= total else sum(estimates)
-        lines.append(f"  現工程の概算残り{seconds/3600:.2f}時間（GPU待ち除外、最大{min(slots,2)} GPU）")
+            queued.append(policy)
+            lines.append(f"  {title} | GPU待ち／起動待ち")
+    if jobs and not unknown and all(policy in full_durations for policy in queued):
+        loads = list(estimates) + [0.] * max(0, slots - len(estimates))
+        if not loads:
+            loads = [0.] * slots
+        for policy in queued:
+            loads[loads.index(min(loads))] += sum(full_durations[policy]) / len(full_durations[policy])
+        seconds = max(loads)
+        finish = datetime.fromtimestamp(now + seconds, JST)
+        basis = "、待機条件は同じ履歴方針の実測から推定" if queued else ""
+        lines.append(f"  現工程の概算残り{seconds/3600:.2f}時間、終了見込み{finish:%m/%d %H:%M} JST"
+                     f"（最大{slots} GPU{basis}。外部GPU待ち・初期照合・最終書出し除外）")
     if phase != "evaluation":
         lines.append("  全体終了時刻は未確定：後続の本学習／全val・自然区間評価は未計測")
     else:
@@ -329,7 +437,7 @@ def main(argv=None):
     if a.follow:
         forwarded = list(sys.argv[1:] if argv is None else argv); forwarded.remove("--follow")
         return launch_and_follow([str(ROOT/"env/bin/python"),"-u","-m","tools.run_semantic_joint","--execute",*forwarded],
-                                 ROOT/f"outputs/semantic_joint_{a.tag}.log")
+                                 a.output.with_suffix(".log"))
     if a.watch or a.status:
         while True:
             lines, done = snapshot(a.output,len(a.gpus),time.time())
@@ -341,8 +449,8 @@ def main(argv=None):
                 except ProcessLookupError: return 0
             time.sleep(a.interval)
     print(f"M3ED {SOURCE}: same backbone/head; train3 only; T32 R1+S1, 64 windows/update.",flush=True)
-    for policy in POLICIES:
-        print("E1_b12_skip_semft_"+policy+" "+label(policy),flush=True)
+    for arm in make_arms(a.class_weight_study).values():
+        print(arm["condition_id"] + " " + arm["label"], flush=True)
     print(f"smoke {a.smoke_steps} + independent full {a.steps} updates/arm, {a.precision}; then val2 and natural episodes.",flush=True)
     if not (a.execute or a.preflight):
         print("Plan only; no files written or GPU workers launched. Use --preflight on sig-gpu5.")

@@ -12,14 +12,19 @@ from pathlib import Path
 
 from event_state.activity_reporting import ActivityPartition
 from event_state.evaluation.sequence_retention_metrics import EpisodeMetrics, metrics_from_confusion, validate_roi
+from tools.semantic_joint_protocol import CLASS_NAMES, arm_policy
 
 GROUPS = ("all", "p00_20", "p20_40", "p40_60", "p60_80", "p80_100")
-SEMANTIC_FIELDS = ("mIoU", "car_IoU", "car_recall", "car_to_road_fraction", "car_false_positive_rate")
+SEMANTIC_FIELDS = ("mIoU", "car_IoU", "car_precision", "car_recall", "car_to_road_fraction", "car_false_positive_rate")
 COUNT_FIELDS = ("evaluated_pixels", "car_gt_pixels", "car_true_positive_pixels", "car_to_road_pixels",
                 "noncar_gt_pixels", "car_false_positive_pixels")
 
 
 def policies(condition):
+    if condition in ("ce_keep", "weighted_keep"):
+        condition = "keep"
+    elif condition in ("ce_reset", "weighted_reset"):
+        condition = "reset"
     if condition not in ("keep", "reset"):
         raise ValueError("Expected keep or reset joint-training condition")
     return ("continuous", "frame_reset") if condition == "keep" else ("frame_reset",)
@@ -33,7 +38,20 @@ def semantic_metrics(matrix):
     false = support["car_predicted"] - tp
     result.update(car_gt_pixels=car_gt, car_true_positive_pixels=tp,
         car_to_road_pixels=support["car_to_road"], noncar_gt_pixels=noncar,
-        car_false_positive_pixels=false, car_false_positive_rate=false/noncar if noncar else None)
+        car_false_positive_pixels=false, car_false_positive_rate=false/noncar if noncar else None,
+        car_precision=tp/support["car_predicted"] if support["car_predicted"] else None)
+    # Training class weights never enter evaluation. Keep absent-class IoU as
+    # None, matching the existing summed-confusion mIoU definition.
+    result["class_names"] = list(CLASS_NAMES)
+    result["class_IoU_by_name"] = dict(zip(CLASS_NAMES, result["class_IoU"]))
+    result["per_class"] = {
+        name: dict(class_id=c, IoU=result["class_IoU"][c],
+            precision=matrix[c][c]/support["predicted"][c] if support["predicted"][c] else None,
+            recall=matrix[c][c]/support["gt"][c] if support["gt"][c] else None,
+            gt_pixels=support["gt"][c], predicted_pixels=support["predicted"][c],
+            true_positive_pixels=matrix[c][c], union_pixels=support["union"][c])
+        for c, name in enumerate(CLASS_NAMES)
+    }
     return result
 
 
@@ -155,13 +173,22 @@ class NaturalEpisodeMetrics:
 
 
 def validate_payload(payload, plan, condition, plan_sha256):
-    if (condition not in ("keep","reset") or payload.get("stage") != "full"
+    policy = arm_policy(plan, condition)
+    arm = plan["arms"][condition]
+    if (payload.get("stage") != "full"
             or payload.get("plan_sha256") != plan_sha256
-            or payload.get("condition",{}).get("policy") != condition
-            or payload.get("condition",{}).get("id") != plan["arms"][condition]["condition_id"]
+            or payload.get("condition",{}).get("policy") != policy
+            or payload.get("condition",{}).get("id") != arm["condition_id"]
             or payload.get("source_checkpoint_sha256") != plan["source"]["backbone_sha256"]
             or payload.get("source_head_sha256") != plan["source"]["head_sha256"]):
         raise ValueError("Joint checkpoint has a different plan, source, condition, or stage")
+    if "class_weights" in arm:
+        training = payload.get("training", {})
+        if (payload.get("condition", {}).get("arm") != condition
+                or training.get("class_weights") != arm["class_weights"]
+                or training.get("loss_name") != arm["loss_name"]
+                or training.get("loss_normalization") != arm["normalization"]):
+            raise ValueError("Joint checkpoint has a different class-weight arm or loss objective")
     if payload.get("training",{}).get("successful_updates") != plan["training"]["steps"]:
         raise ValueError("Only the fixed final joint-training checkpoint may be evaluated")
     cfg, head = payload.get("config",{}), payload.get("head_config",{})

@@ -19,9 +19,11 @@ if str(ROOT) not in sys.path:
 
 
 def parser():
+    from tools.semantic_joint_protocol import WORKER_CONDITIONS
+
     value = argparse.ArgumentParser(description=__doc__)
     value.add_argument("--plan", type=Path, required=True)
-    value.add_argument("--condition", choices=("keep", "reset"), required=True)
+    value.add_argument("--condition", choices=WORKER_CONDITIONS, required=True)
     value.add_argument("--stage", choices=("smoke", "full"), required=True)
     value.add_argument("--output", type=Path, required=True)
     value.add_argument("--worker-status", type=Path)
@@ -40,11 +42,13 @@ def main():
     from event_state.segmentation.joint_training import (
         JointSchedule, assert_finite_gradients, branch_backward, build_training_data,
         canonical_hash, configure_joint_training_mode, detach_state, gradient_norms, load_initialization,
-        sample_identity, supervision, trainable_groups,
+        sample_identity, supervision, trainable_groups, weighted_label_support,
     )
     from event_state.training.checkpoint import atomic_torch_save
     from event_state.training.factory import seed_everything
-    from tools.semantic_joint_protocol import read, save, validate_plan, verify_plan_files
+    from tools.semantic_joint_protocol import (
+        CLASS_NAMES, arm_class_weights, arm_policy, read, save, validate_plan, verify_plan_files,
+    )
 
     plan = read(args.plan)
     validate_plan(plan)
@@ -76,6 +80,11 @@ def main():
     started = time.monotonic()
     training_started = None
     arm = plan["arms"][args.condition]
+    policy = arm_policy(plan, args.condition)
+    weights = arm_class_weights(plan, args.condition)
+    class_weights = None if weights is None else list(weights)
+    loss_name = arm.get("loss_name", "ce")
+    loss_normalization = arm.get("normalization", "valid_pixels_R1S1")
     schedule_digest = hashlib.sha256()
     label_digest = hashlib.sha256()
     input_digest = hashlib.sha256()
@@ -111,8 +120,10 @@ def main():
         return payload
 
     def summary():
-        return dict(study="semantic_joint", version=1, phase=args.stage,
+        return dict(study=plan["study"], version=1, phase=args.stage,
                     condition=args.condition, condition_id=arm["condition_id"], label=arm["label"],
+                    policy=policy, class_weights=class_weights, loss_name=loss_name,
+                    loss_normalization=loss_normalization, semantic_classes=list(CLASS_NAMES),
                     source_condition=plan["source"]["condition"], plan_sha256=plan_hash,
                     initial_checkpoint_sha256=plan["source"]["backbone_sha256"],
                     initial_head_sha256=plan["source"]["head_sha256"],
@@ -128,7 +139,7 @@ def main():
                     train_sequences=plan["split"]["train"],
                     held_out_sequences=plan["split"]["validation"],
                     validation_used_for_training=False, checkpoint_selection="fixed_final_update",
-                    objective="Semantic CE sum / all valid labeled pixels in R1+S1 update",
+                    objective="Semantic weighted CE sum / total target class-weight in R1+S1 update",
                     rgb_distillation_weight=0, masks=False, augmentations=False,
                     normalization="source Stage1 GEP statistics; explicit native rows 4:356 crop",
                     feature_rounding="none in joint training", head_training_precision=settings["precision"],
@@ -141,9 +152,9 @@ def main():
                     cuda_bitwise_determinism_guaranteed=False,
                     nondeterminism_note="CUDA bilinear head backward can be nondeterministic; input/label schedules are exact",
                     stream_state_policy=("carry within sequence, detach at clip boundary"
-                                         if args.condition == "keep" else "None at every input window"),
+                                         if policy == "keep" else "None at every input window"),
                     random_state_policy=("None at clip start, BPTT within clip"
-                                         if args.condition == "keep" else "None at every input window"),
+                                         if policy == "keep" else "None at every input window"),
                     train_data_identity=data_identity,
                     first_update_gradient_norms=records[0]["gradient_norms"] if records else None,
                     first_update_parameter_delta_norms=records[0].get("parameter_delta_norms") if records else None,
@@ -158,7 +169,8 @@ def main():
             model=detach_state(model.state_dict(), cpu=True),
             head=detach_state(head.state_dict(), cpu=True),
             config=source_config, head_config=head_config,
-            condition={"policy": args.condition, "id": arm["condition_id"], "label": arm["label"]},
+            condition={"policy": policy, "arm": args.condition,
+                       "id": arm["condition_id"], "label": arm["label"]},
             stage=args.stage, plan_sha256=plan_hash,
             source_checkpoint_sha256=plan["source"]["backbone_sha256"],
             source_head_sha256=plan["source"]["head_sha256"],
@@ -187,7 +199,9 @@ def main():
                 random_sample, stream_sample = data[item["random_index"]], data[item["stream_index"]]
                 random_labels, n_random = supervision(random_sample)
                 stream_labels, n_stream = supervision(stream_sample)
-                denominator = n_random + n_stream
+                valid_pixels = n_random + n_stream
+                denominator = (weighted_label_support(random_labels, class_weights)
+                               + weighted_label_support(stream_labels, class_weights))
                 if n_random <= 0 or denominator <= 0:
                     raise ValueError("Selected Random clip has no valid pixels; abort without an input skip")
                 identities = {"random": sample_identity(random_sample, random_labels),
@@ -213,12 +227,17 @@ def main():
                 optimizer.zero_grad(set_to_none=True)
                 before = ({group["name"]: [p.detach().clone() for p in group["params"]]
                            for group in groups} if update == 1 else None)
+                random_diagnostics, stream_diagnostics = {}, {}
                 random_loss, _ = branch_backward(model, head, random_sample, random_labels,
-                    policy=args.condition, state=None, denominator=denominator,
-                    device=device, precision=settings["precision"])
+                    policy=policy, state=None, denominator=denominator,
+                    device=device, precision=settings["precision"],
+                    class_weights=class_weights, diagnostics=random_diagnostics)
                 stream_loss, next_state = branch_backward(model, head, stream_sample, stream_labels,
-                    policy=args.condition, state=state, denominator=denominator,
-                    device=device, precision=settings["precision"])
+                    policy=policy, state=state, denominator=denominator,
+                    device=device, precision=settings["precision"],
+                    class_weights=class_weights, diagnostics=stream_diagnostics)
+                if random_diagnostics["weight_sum"] + stream_diagnostics["weight_sum"] != denominator:
+                    raise RuntimeError("Both CE branches must use the same complete R1+S1 weight denominator")
                 assert_finite_gradients(groups)
                 norms = gradient_norms(groups)
                 if not all(value > 0 for value in norms.values()):
@@ -228,13 +247,19 @@ def main():
                 optimizer.step()
                 if not all(bool(torch.isfinite(p).all()) for p in parameters):
                     raise FloatingPointError("Non-finite parameters after optimizer step")
-                state = detach_state(next_state) if args.condition == "keep" else None
+                state = detach_state(next_state) if policy == "keep" else None
                 stream_sequence = stream_name
                 stream_next_index = int(stream_sample["frame_indices"][-1]) + 1
                 successful += 1
                 record = dict(update=successful, optimizer_attempt=attempts,
                     ce_loss=random_loss + stream_loss, random_ce=random_loss, stream_ce=stream_loss,
-                    valid_pixels=denominator, random_valid_pixels=n_random, stream_valid_pixels=n_stream,
+                    valid_pixels=valid_pixels, random_valid_pixels=n_random, stream_valid_pixels=n_stream,
+                    loss_denominator=denominator, loss_normalization=loss_normalization,
+                    loss_name=loss_name, class_weights=class_weights,
+                    random_weight_sum=random_diagnostics["weight_sum"],
+                    stream_weight_sum=stream_diagnostics["weight_sum"],
+                    class_diagnostics={key: [a + b for a, b in zip(random_diagnostics[key], stream_diagnostics[key])]
+                        for key in ("class_valid_pixels", "class_ce_sum_unweighted", "class_ce_sum_weighted")},
                     input_frames_seen=frames_seen, gradient_norms=norms,
                     total_gradient_norm_before_clip=float(total_norm),
                     schedule=descriptor, schedule_sha256=schedule_digest.hexdigest(),
@@ -274,7 +299,7 @@ def main():
         save(output / "training_summary.json", final_summary)
         files = {name: sha256_file(output / name)
                  for name in ("checkpoint.pt", "training_summary.json", "train.jsonl")}
-        save(output / "manifest.json", dict(study="semantic_joint", version=1,
+        save(output / "manifest.json", dict(study=plan["study"], version=1,
              phase=args.stage, condition=args.condition, plan_sha256=plan_hash, files=files))
         (output / "_SUCCESS").write_text("\n")
         status("completed")

@@ -1,0 +1,247 @@
+{
+  "received_date_jst": "2026-12-10",
+  "source": "user pasted server stdout from saved successful full training artifacts; raw JSONL not received",
+  "study": "long_sequence",
+  "dataset": "M3ED",
+  "seed": 0,
+  "stage1_split": "common train3: car_urban_day_penno_big_loop, car_urban_day_penno_small_loop, car_urban_day_city_hall",
+  "downstream_split": "public val2: car_urban_day_rittenhouse, car_urban_day_ucity_small_loop; metrics in separate semantic receipt",
+  "model": "E1 Encoder＋LSTM（h蒸留）・12層後スキップ",
+  "output_root": "/home/iASL/Arata_repo/EventState/outputs/long_sequence_20261209",
+  "source_checkpoint": "shared E1_b12_skip_seq32 model-only source global_step10000; optimizer/scaler/state initialized afresh",
+  "record_windows": {
+    "first_50": {
+      "first_update": 1,
+      "last_update": 50,
+      "records": 50
+    },
+    "last_50": {
+      "first_update": 576,
+      "last_update": 625,
+      "records": 50
+    }
+  },
+  "definitions": {
+    "scalar_metrics": "arithmetic mean of 50 per-update metrics",
+    "gradient_norms": "per-update parameter-group L2 norm after AMP unscale and before gradient clipping; median and inclusive p95 over 50 updates",
+    "projected_cosine": "h_projected_cosine; h after learned h-projector versus RGB teacher",
+    "raw_cosine": "h_cosine; same-dimension unprojected h versus RGB teacher",
+    "temporal_scope": "aggregate parameter gradients from losses across all windows; no lag-specific gradients were measured",
+    "loss_cosine_relation": "cosine distance plus squared L2 of unit-normalized features, weights 1+1: loss approximately 3*(1-projected cosine); not independent evidence",
+    "precision": "FP16 by recorded study protocol; actual scaler-scale values were not included in this stdout"
+  },
+  "conditions": {
+    "E1_b12_skip_long32_a16": {
+      "name": "T32・勾配蓄積16",
+      "seed": 0,
+      "budget_display": {
+        "successful_updates": 625,
+        "planned_updates": 625,
+        "optimizer_skips": 0,
+        "input_windows": 640000
+      },
+      "log_path": "/home/iASL/Arata_repo/EventState/outputs/long_sequence_20261209/full/E1_b12_skip_long32_a16/attempt-f15be6ccd752447488218cc7dbf69e84/train.jsonl",
+      "display_strings": {
+        "first_50": {
+          "means": {
+            "loss": "0.061356",
+            "h_distill_loss": "0.061356",
+            "h_projected_cosine": "0.979548",
+            "h_cosine": "0.723689"
+          },
+          "gradient_norms": {
+            "grad_norm": {
+              "median": "0.045221",
+              "p95": "0.052468"
+            },
+            "grad_norm/event_encoder": {
+              "median": "0.035239",
+              "p95": "0.043937"
+            },
+            "grad_norm/temporal": {
+              "median": "0.01068",
+              "p95": "0.015394"
+            },
+            "grad_norm/h_projector": {
+              "median": "0.025698",
+              "p95": "0.027946"
+            }
+          }
+        },
+        "last_50": {
+          "means": {
+            "loss": "0.060503",
+            "h_distill_loss": "0.060503",
+            "h_projected_cosine": "0.979832",
+            "h_cosine": "0.720460"
+          },
+          "gradient_norms": {
+            "grad_norm": {
+              "median": "0.027077",
+              "p95": "0.032075"
+            },
+            "grad_norm/event_encoder": {
+              "median": "0.021088",
+              "p95": "0.027078"
+            },
+            "grad_norm/temporal": {
+              "median": "0.0053113",
+              "p95": "0.0056825"
+            },
+            "grad_norm/h_projector": {
+              "median": "0.015912",
+              "p95": "0.01712"
+            }
+          }
+        }
+      }
+    },
+    "E1_b12_skip_long512_d32": {
+      "name": "T512・32窓ごと勾配切断",
+      "seed": 0,
+      "budget_display": {
+        "successful_updates": 625,
+        "planned_updates": 625,
+        "optimizer_skips": 0,
+        "input_windows": 640000
+      },
+      "log_path": "/home/iASL/Arata_repo/EventState/outputs/long_sequence_20261209/full/E1_b12_skip_long512_d32/attempt-74255e7becee4aa0b775d5c91fbe7b40/train.jsonl",
+      "display_strings": {
+        "first_50": {
+          "means": {
+            "loss": "0.061181",
+            "h_distill_loss": "0.061181",
+            "h_projected_cosine": "0.979606",
+            "h_cosine": "0.725235"
+          },
+          "gradient_norms": {
+            "grad_norm": {
+              "median": "0.076805",
+              "p95": "0.10896"
+            },
+            "grad_norm/event_encoder": {
+              "median": "0.058741",
+              "p95": "0.091947"
+            },
+            "grad_norm/temporal": {
+              "median": "0.02152",
+              "p95": "0.037088"
+            },
+            "grad_norm/h_projector": {
+              "median": "0.041254",
+              "p95": "0.052568"
+            }
+          }
+        },
+        "last_50": {
+          "means": {
+            "loss": "0.059920",
+            "h_distill_loss": "0.059920",
+            "h_projected_cosine": "0.980027",
+            "h_cosine": "0.724147"
+          },
+          "gradient_norms": {
+            "grad_norm": {
+              "median": "0.03843",
+              "p95": "0.047404"
+            },
+            "grad_norm/event_encoder": {
+              "median": "0.032089",
+              "p95": "0.041347"
+            },
+            "grad_norm/temporal": {
+              "median": "0.0066926",
+              "p95": "0.0086326"
+            },
+            "grad_norm/h_projector": {
+              "median": "0.019677",
+              "p95": "0.0221"
+            }
+          }
+        }
+      }
+    },
+    "E1_b12_skip_long512": {
+      "name": "T512・全区間勾配",
+      "seed": 0,
+      "budget_display": {
+        "successful_updates": 625,
+        "planned_updates": 625,
+        "optimizer_skips": 0,
+        "input_windows": 640000
+      },
+      "log_path": "/home/iASL/Arata_repo/EventState/outputs/long_sequence_20261209/full/E1_b12_skip_long512/attempt-5ffddfd9e62d407a9ba8b56ae4f8b46d/train.jsonl",
+      "display_strings": {
+        "first_50": {
+          "means": {
+            "loss": "0.061335",
+            "h_distill_loss": "0.061335",
+            "h_projected_cosine": "0.979555",
+            "h_cosine": "0.725330"
+          },
+          "gradient_norms": {
+            "grad_norm": {
+              "median": "0.084149",
+              "p95": "0.19088"
+            },
+            "grad_norm/event_encoder": {
+              "median": "0.065642",
+              "p95": "0.16635"
+            },
+            "grad_norm/temporal": {
+              "median": "0.026392",
+              "p95": "0.04802"
+            },
+            "grad_norm/h_projector": {
+              "median": "0.040301",
+              "p95": "0.055436"
+            }
+          }
+        },
+        "last_50": {
+          "means": {
+            "loss": "0.059975",
+            "h_distill_loss": "0.059975",
+            "h_projected_cosine": "0.980008",
+            "h_cosine": "0.723972"
+          },
+          "gradient_norms": {
+            "grad_norm": {
+              "median": "0.041045",
+              "p95": "0.052426"
+            },
+            "grad_norm/event_encoder": {
+              "median": "0.034203",
+              "p95": "0.046612"
+            },
+            "grad_norm/temporal": {
+              "median": "0.0075075",
+              "p95": "0.011851"
+            },
+            "grad_norm/h_projector": {
+              "median": "0.019772",
+              "p95": "0.022103"
+            }
+          }
+        }
+      }
+    }
+  },
+  "derived_from_display_strings": {
+    "full_minus_d32_last_50_means": {
+      "loss": "0.000055",
+      "h_distill_loss": "0.000055",
+      "h_projected_cosine": "-0.000019",
+      "h_cosine": "-0.000175"
+    },
+    "full_over_d32_last_50_lstm_gradient_relative_change_percent": {
+      "median": "12.17613483548994411738337870",
+      "p95": "37.28193128373838704445937490"
+    },
+    "loss_first_to_last_relative_change_percent": {
+      "E1_b12_skip_long32_a16": "-1.390247082599908729382619470",
+      "E1_b12_skip_long512_d32": "-2.061097399519458655464931920",
+      "E1_b12_skip_long512": "-2.217331050786663405885709630"
+    }
+  }
+}

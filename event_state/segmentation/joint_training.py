@@ -8,6 +8,7 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+import math
 import random
 from pathlib import Path
 
@@ -251,16 +252,59 @@ def forward_clip(model, events, *, policy, state=None):
             "z": torch.cat([x["z"] for x in outputs], dim=1), "state": None}
 
 
-def semantic_loss(head, h, labels, *, denominator, grid=(22, 40)):
+def _semantic_class_weights(class_weights, *, device):
+    weights = (torch.ones(11, dtype=torch.float32, device=device) if class_weights is None
+               else torch.as_tensor(class_weights, dtype=torch.float32, device=device).detach())
+    if weights.shape != (11,) or not bool(torch.isfinite(weights).all()) or not bool((weights > 0).all()):
+        raise ValueError("Expected 11 finite positive Semantic class weights")
+    return weights
+
+
+def weighted_label_support(labels, class_weights=None):
+    """Effective support before R/S forward; ignore pixels never enter the sum."""
+    weights = _semantic_class_weights(class_weights, device=labels.device)
+    valid = labels != 255
+    if bool(((labels[valid] < 0) | (labels[valid] >= 11)).any()):
+        raise ValueError("Invalid Semantic labels for class weighting")
+    counts = torch.bincount(labels[valid].long(), minlength=11)
+    return float((counts.to(dtype=weights.dtype) * weights).sum())
+
+
+def semantic_loss(head, h, labels, *, denominator, grid=(22, 40),
+                  class_weights=None, diagnostics=None):
     from event_state.models.tokens import tokens_to_map
 
+    if not math.isfinite(float(denominator)) or denominator <= 0:
+        raise ValueError("Semantic update denominator must be finite and positive")
+    weights = _semantic_class_weights(class_weights, device=labels.device)
+    if diagnostics is not None:
+        diagnostics.update(class_valid_pixels=[0] * 11, class_ce_sum_unweighted=[0.] * 11,
+                           class_ce_sum_weighted=[0.] * 11, ce_sum_unweighted=0.,
+                           ce_sum_weighted=0., weight_sum=0.)
     selected = (labels != 255).flatten(1).any(dim=1)
     if not bool(selected.any()):
         return None
     features = tokens_to_map(h[0, selected], grid)
     logits = head(features)
-    return F.cross_entropy(logits.float(), labels[selected], ignore_index=255,
-                           reduction="sum") / denominator
+    targets = labels[selected]
+    per_pixel = F.cross_entropy(logits.float(), targets, ignore_index=255, reduction="none")
+    valid = targets != 255
+    class_ids = targets[valid]
+    pixel_weights = weights[class_ids]
+    weighted_sum = (per_pixel[valid] * pixel_weights).sum()
+    if diagnostics is not None:
+        with torch.no_grad():
+            counts = torch.bincount(class_ids, minlength=11)
+            sums = torch.zeros(11, dtype=torch.float64, device=logits.device)
+            sums.scatter_add_(0, class_ids, per_pixel.detach()[valid].double())
+            weighted_sums = sums * weights.double()
+            diagnostics.update(class_valid_pixels=counts.tolist(),
+                               class_ce_sum_unweighted=sums.tolist(),
+                               class_ce_sum_weighted=weighted_sums.tolist(),
+                               ce_sum_unweighted=float(sums.sum()),
+                               ce_sum_weighted=float(weighted_sums.sum()),
+                               weight_sum=float((counts * weights).sum()))
+    return weighted_sum / denominator
 
 
 def trainable_groups(model, head, settings):
@@ -297,7 +341,7 @@ def assert_finite_gradients(groups):
 
 
 def branch_backward(model, head, sample, labels, *, policy, state, denominator,
-                    device, precision):
+                    device, precision, class_weights=None, diagnostics=None):
     events = sample["events"].to(device=device)[None]
     targets = labels.to(device=device)
     supervised = bool((targets != 255).any())
@@ -305,7 +349,8 @@ def branch_backward(model, head, sample, labels, *, policy, state, denominator,
             device_type=torch.device(device).type, dtype=torch.bfloat16,
             enabled=precision == "bf16"):
         output = forward_clip(model, events, policy=policy, state=state)
-        loss = semantic_loss(head, output["h"], targets, denominator=denominator)
+        loss = semantic_loss(head, output["h"], targets, denominator=denominator,
+                             class_weights=class_weights, diagnostics=diagnostics)
     state = detach_state(output["state"])
     if loss is None:
         return 0.0, state

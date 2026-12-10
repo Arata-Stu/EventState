@@ -21,7 +21,9 @@ from event_state.evaluation.semantic_joint_evaluation import (
     COUNT_FIELDS, SEMANTIC_FIELDS, FullValidationMetrics, JointSemanticBackend,
     NaturalEpisodeMetrics, policies, semantic_metrics, validate_payload,
 )
-from tools.semantic_joint_protocol import STUDY, read, save, validate_plan, verify_plan_files
+from tools.semantic_joint_protocol import (
+    CLASS_NAMES, WORKER_CONDITIONS, arm_policy, read, save, validate_plan, verify_plan_files,
+)
 
 JST=timezone(timedelta(hours=9))
 
@@ -54,7 +56,7 @@ class Progress:
 def columns(condition):
     fields=["condition_id","sequence","source_timestamp_us","window_start_us","frame_index","event_count",
         "event_rate_hz","activity_group","gt_available","episode_id","episode_phase","elapsed_since_onset_s","onset_reset_before_this_input"]
-    requested=(*policies(condition),"onset_reset") if condition=="keep" else policies(condition)
+    requested=(*policies(condition),"onset_reset") if "continuous" in policies(condition) else policies(condition)
     for policy in requested:
         for region in ("full_frame","roi"):
             fields.extend(f"{policy}_{region}_{name}" for name in (*SEMANTIC_FIELDS,*COUNT_FIELDS))
@@ -76,7 +78,8 @@ def check_support(full,plan):
 def evaluate(plan,condition,backend,index,progress,table):
     from event_state.activity_reporting import validate_activity_source
     from event_state.dense.source import prepared_frames
-    requested=policies(condition)
+    training_policy=arm_policy(plan,condition)
+    requested=policies(training_policy)
     condition_id=plan["arms"][condition]["condition_id"]
     label=condition_id+" "+plan["arms"][condition]["label"]
     sequences=plan["split"]["validation"]
@@ -93,7 +96,7 @@ def evaluate(plan,condition,backend,index,progress,table):
     scenes={scene["sequence"]:scene for scene in plan["scenes"]}
     if len(scenes)!=len(plan["scenes"]) or set(scenes)!=set(sequences):
         raise ValueError("Joint evaluation needs exactly the two archived val episodes")
-    episodes={scene["id"]:NaturalEpisodeMetrics(scene,condition_id,condition,
+    episodes={scene["id"]:NaturalEpisodeMetrics(scene,condition_id,training_policy,
         roi=plan.get("fixed_rois",{}).get(sequence)) for sequence,scene in scenes.items()}
     table.writeheader()
     consumed={}
@@ -118,7 +121,7 @@ def evaluate(plan,condition,backend,index,progress,table):
             in_episode=stamp in selected
             if stamp==scene["reset_input_us"] and previous!=scene["q1_start_us"]:
                 raise ValueError("Natural onset-reset does not begin at the exact physical Q1 boundary")
-            onset_active=condition=="keep" and scene["reset_input_us"]<=stamp<scene["end_us"]
+            onset_active=training_policy=="keep" and scene["reset_input_us"]<=stamp<scene["end_us"]
             result=backend.step(frame,predict=labeled or in_episode,onset_active=onset_active,
                 reset_onset=onset_active and stamp==scene["reset_input_us"])
             frame_metrics={}
@@ -126,7 +129,7 @@ def evaluate(plan,condition,backend,index,progress,table):
                 frame_metrics=full.update(sequence,stamp,{p:result[p] for p in requested},target)
             episode_metrics=None
             if in_episode:
-                if condition=="keep" and "onset_reset" not in result:
+                if training_policy=="keep" and "onset_reset" not in result:
                     if stamp>=scene["reset_input_us"]:raise ValueError("Missing the active onset-reset prediction")
                     result["onset_reset"]=result["continuous"]
                 episode_metrics=episodes[scene["id"]].update(stamp,previous,result,target)
@@ -162,6 +165,7 @@ def render(args):
     plan_path=args.plan.expanduser().resolve(strict=True)
     plan_sha=sha256_file(plan_path);plan=validate_plan(read(plan_path))
     verify_plan_files(plan)
+    training_policy=arm_policy(plan,args.condition)
     checkpoint=args.checkpoint.expanduser().resolve(strict=True)
     checkpoint_sha=sha256_file(checkpoint)
     payload=torch.load(checkpoint,map_location="cpu",weights_only=False)
@@ -178,16 +182,20 @@ def render(args):
     progress=Progress(args.worker_status,total,condition_id+" "+plan["arms"][args.condition]["label"])
     progress.report("loading fixed-final joint model and trained head",force=True)
     try:
-        with closing(JointSemanticBackend(payload,plan,args.condition,device=args.device)) as backend:
+        with closing(JointSemanticBackend(payload,plan,training_policy,device=args.device)) as backend:
             with (partial/"frames.csv").open("x",newline="",encoding="utf-8") as stream:
                 result=evaluate(plan,args.condition,backend,index,progress,
                     csv.DictWriter(stream,fieldnames=columns(args.condition)))
             report=dict(study="semantic_joint_evaluation",version=1,condition=plan["arms"][args.condition],
+                condition_key=args.condition,training_policy=training_policy,
                 checkpoint=str(checkpoint),checkpoint_sha256=checkpoint_sha,plan_sha256=plan_sha,
                 source_checkpoint_sha256=payload["source_checkpoint_sha256"],source_head_sha256=payload["source_head_sha256"],
                 training=payload["training"],precision=backend.identity,role="public_validation",dataset="m3ed",seed=0,
-                primary_policy="continuous" if args.condition=="keep" else "frame_reset",
+                primary_policy="continuous" if training_policy=="keep" else "frame_reset",
                 label_source="InternImage pseudo-labels mapped to DSEC-11",split=plan["split"],
+                evaluation_objective=dict(class_names=list(CLASS_NAMES),class_weights=None,
+                    ignore_index=255,aggregation="sum_confusion_then_ratio",
+                    mIoU="equal mean over classes with nonzero union; independent of training weights"),
                 fixed_final_checkpoint=True,validation_checkpoint_selection=False,**result)
             save(partial/"report.json",report)
         progress.report("verifying full validation outputs",force=True)
@@ -195,7 +203,7 @@ def render(args):
             raise ValueError("Joint evaluation plan or checkpoint changed during inference")
         verify_plan_files(plan)
         files={name:sha256_file(partial/name) for name in ("report.json","frames.csv")}
-        save(partial/"manifest.json",dict(study=STUDY,version=1,phase="evaluation",condition=args.condition,
+        save(partial/"manifest.json",dict(study=plan["study"],version=1,phase="evaluation",condition=args.condition,
             plan_sha256=plan_sha,checkpoint=str(checkpoint),checkpoint_sha256=checkpoint_sha,files=files))
         (partial/"_SUCCESS").write_text("All native val inputs, labeled support, activity groups and natural episodes verified.\n")
         if output.exists():raise FileExistsError("Joint evaluation output appeared; preserving both attempts")
@@ -212,7 +220,7 @@ def render(args):
 def parser():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--plan",type=Path,required=True)
-    p.add_argument("--condition",choices=("keep","reset"),required=True)
+    p.add_argument("--condition",choices=WORKER_CONDITIONS,required=True)
     p.add_argument("--checkpoint",type=Path,required=True)
     p.add_argument("--output",type=Path,required=True)
     p.add_argument("--worker-status",type=Path)
