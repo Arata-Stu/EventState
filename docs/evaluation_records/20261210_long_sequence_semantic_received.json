@@ -1,0 +1,572 @@
+{
+  "received_date_jst": "2026-12-10",
+  "source": "user pasted server comparison output",
+  "study": "long_sequence",
+  "dataset": "M3ED",
+  "seed": 0,
+  "split": "common train3 / public val2",
+  "output_root": "/home/iASL/Arata_repo/EventState/outputs/long_sequence_20261209",
+  "protocol": {
+    "model": "E1 Encoder＋LSTM（h蒸留）・12層後スキップ",
+    "source": "shared completed E1_b12_skip_seq32; model-only source global_step10000",
+    "steps_per_arm_planned": 625,
+    "frames_per_update": 1024,
+    "frames_per_arm_planned": 640000,
+    "precision": "fp16",
+    "scaler_init_scale": 128,
+    "primary_comparison": "long_full_minus_long_d32",
+    "actual_budget_display": "not pasted; parent completion previously received with budget checks"
+  },
+  "first_block_identity": {
+    "condition": "E1_b12_skip_long32_a16",
+    "provenance": "header omitted; inferred from immediately preceding display command arm order"
+  },
+  "groups": [
+    "all",
+    "p00_20",
+    "p20_40",
+    "p40_60",
+    "p60_80",
+    "p80_100"
+  ],
+  "display_strings": {
+    "E1_b12_skip_long32_a16": {
+      "z_percent": [
+        "38.240",
+        "27.864",
+        "47.739",
+        "50.363",
+        "49.539",
+        "48.039"
+      ],
+      "h_keep_percent": [
+        "38.594",
+        "27.884",
+        "48.569",
+        "50.984",
+        "50.023",
+        "48.301"
+      ],
+      "h_reset_percent": [
+        "37.973",
+        "26.900",
+        "48.090",
+        "50.819",
+        "50.062",
+        "48.401"
+      ],
+      "history_gain_pp": [
+        "+0.620",
+        "+0.984",
+        "+0.479",
+        "+0.165",
+        "-0.040",
+        "-0.099"
+      ],
+      "h_minus_z_pp": [
+        "+0.354",
+        "+0.020",
+        "+0.830",
+        "+0.621",
+        "+0.483",
+        "+0.262"
+      ]
+    },
+    "E1_b12_skip_long512_d32": {
+      "z_percent": [
+        "38.340",
+        "28.004",
+        "47.768",
+        "50.389",
+        "49.551",
+        "48.075"
+      ],
+      "h_keep_percent": [
+        "38.693",
+        "28.000",
+        "48.602",
+        "51.006",
+        "50.022",
+        "48.303"
+      ],
+      "h_reset_percent": [
+        "38.023",
+        "27.041",
+        "48.015",
+        "50.681",
+        "49.892",
+        "48.268"
+      ],
+      "history_gain_pp": [
+        "+0.671",
+        "+0.959",
+        "+0.587",
+        "+0.325",
+        "+0.130",
+        "+0.035"
+      ],
+      "h_minus_z_pp": [
+        "+0.354",
+        "-0.004",
+        "+0.834",
+        "+0.617",
+        "+0.472",
+        "+0.228"
+      ]
+    },
+    "E1_b12_skip_long512": {
+      "z_percent": [
+        "38.354",
+        "28.141",
+        "47.690",
+        "50.288",
+        "49.431",
+        "47.906"
+      ],
+      "h_keep_percent": [
+        "38.646",
+        "27.951",
+        "48.602",
+        "50.979",
+        "50.003",
+        "48.288"
+      ],
+      "h_reset_percent": [
+        "38.081",
+        "27.149",
+        "48.054",
+        "50.686",
+        "49.898",
+        "48.272"
+      ],
+      "history_gain_pp": [
+        "+0.565",
+        "+0.802",
+        "+0.548",
+        "+0.292",
+        "+0.104",
+        "+0.016"
+      ],
+      "h_minus_z_pp": [
+        "+0.292",
+        "-0.189",
+        "+0.913",
+        "+0.691",
+        "+0.571",
+        "+0.382"
+      ]
+    }
+  },
+  "values": {
+    "E1_b12_skip_long32_a16": {
+      "z_percent": {
+        "all": 38.24,
+        "p00_20": 27.864,
+        "p20_40": 47.739,
+        "p40_60": 50.363,
+        "p60_80": 49.539,
+        "p80_100": 48.039
+      },
+      "h_keep_percent": {
+        "all": 38.594,
+        "p00_20": 27.884,
+        "p20_40": 48.569,
+        "p40_60": 50.984,
+        "p60_80": 50.023,
+        "p80_100": 48.301
+      },
+      "h_reset_percent": {
+        "all": 37.973,
+        "p00_20": 26.9,
+        "p20_40": 48.09,
+        "p40_60": 50.819,
+        "p60_80": 50.062,
+        "p80_100": 48.401
+      },
+      "history_gain_pp": {
+        "all": 0.62,
+        "p00_20": 0.984,
+        "p20_40": 0.479,
+        "p40_60": 0.165,
+        "p60_80": -0.04,
+        "p80_100": -0.099
+      },
+      "h_minus_z_pp": {
+        "all": 0.354,
+        "p00_20": 0.02,
+        "p20_40": 0.83,
+        "p40_60": 0.621,
+        "p60_80": 0.483,
+        "p80_100": 0.262
+      }
+    },
+    "E1_b12_skip_long512_d32": {
+      "z_percent": {
+        "all": 38.34,
+        "p00_20": 28.004,
+        "p20_40": 47.768,
+        "p40_60": 50.389,
+        "p60_80": 49.551,
+        "p80_100": 48.075
+      },
+      "h_keep_percent": {
+        "all": 38.693,
+        "p00_20": 28.0,
+        "p20_40": 48.602,
+        "p40_60": 51.006,
+        "p60_80": 50.022,
+        "p80_100": 48.303
+      },
+      "h_reset_percent": {
+        "all": 38.023,
+        "p00_20": 27.041,
+        "p20_40": 48.015,
+        "p40_60": 50.681,
+        "p60_80": 49.892,
+        "p80_100": 48.268
+      },
+      "history_gain_pp": {
+        "all": 0.671,
+        "p00_20": 0.959,
+        "p20_40": 0.587,
+        "p40_60": 0.325,
+        "p60_80": 0.13,
+        "p80_100": 0.035
+      },
+      "h_minus_z_pp": {
+        "all": 0.354,
+        "p00_20": -0.004,
+        "p20_40": 0.834,
+        "p40_60": 0.617,
+        "p60_80": 0.472,
+        "p80_100": 0.228
+      }
+    },
+    "E1_b12_skip_long512": {
+      "z_percent": {
+        "all": 38.354,
+        "p00_20": 28.141,
+        "p20_40": 47.69,
+        "p40_60": 50.288,
+        "p60_80": 49.431,
+        "p80_100": 47.906
+      },
+      "h_keep_percent": {
+        "all": 38.646,
+        "p00_20": 27.951,
+        "p20_40": 48.602,
+        "p40_60": 50.979,
+        "p60_80": 50.003,
+        "p80_100": 48.288
+      },
+      "h_reset_percent": {
+        "all": 38.081,
+        "p00_20": 27.149,
+        "p20_40": 48.054,
+        "p40_60": 50.686,
+        "p60_80": 49.898,
+        "p80_100": 48.272
+      },
+      "history_gain_pp": {
+        "all": 0.565,
+        "p00_20": 0.802,
+        "p20_40": 0.548,
+        "p40_60": 0.292,
+        "p60_80": 0.104,
+        "p80_100": 0.016
+      },
+      "h_minus_z_pp": {
+        "all": 0.292,
+        "p00_20": -0.189,
+        "p20_40": 0.913,
+        "p40_60": 0.691,
+        "p60_80": 0.571,
+        "p80_100": 0.382
+      }
+    }
+  },
+  "provided_primary_comparison": {
+    "h_keep_difference_pp": {
+      "all": -0.048,
+      "p00_20": -0.049,
+      "p20_40": 0.0,
+      "p40_60": -0.027,
+      "p60_80": -0.02,
+      "p80_100": -0.015
+    },
+    "history_gain_difference_pp": {
+      "all": -0.105,
+      "p00_20": -0.157,
+      "p20_40": -0.039,
+      "p40_60": -0.033,
+      "p60_80": -0.026,
+      "p80_100": -0.019
+    }
+  },
+  "provided_primary_display_strings": {
+    "h_keep_difference_pp": [
+      "-0.048",
+      "-0.049",
+      "+0.000",
+      "-0.027",
+      "-0.020",
+      "-0.015"
+    ],
+    "history_gain_difference_pp": [
+      "-0.105",
+      "-0.157",
+      "-0.039",
+      "-0.033",
+      "-0.026",
+      "-0.019"
+    ]
+  },
+  "derived_from_rounded_display": {
+    "long_d32_minus_short": {
+      "z_percent": {
+        "all": 0.1,
+        "p00_20": 0.14,
+        "p20_40": 0.029,
+        "p40_60": 0.026,
+        "p60_80": 0.012,
+        "p80_100": 0.036
+      },
+      "h_keep_percent": {
+        "all": 0.099,
+        "p00_20": 0.116,
+        "p20_40": 0.033,
+        "p40_60": 0.022,
+        "p60_80": -0.001,
+        "p80_100": 0.002
+      },
+      "h_reset_percent": {
+        "all": 0.05,
+        "p00_20": 0.141,
+        "p20_40": -0.075,
+        "p40_60": -0.138,
+        "p60_80": -0.17,
+        "p80_100": -0.133
+      },
+      "history_gain_pp": {
+        "all": 0.051,
+        "p00_20": -0.025,
+        "p20_40": 0.108,
+        "p40_60": 0.16,
+        "p60_80": 0.17,
+        "p80_100": 0.134
+      },
+      "h_minus_z_pp": {
+        "all": 0.0,
+        "p00_20": -0.024,
+        "p20_40": 0.004,
+        "p40_60": -0.004,
+        "p60_80": -0.011,
+        "p80_100": -0.034
+      }
+    },
+    "long_full_minus_short": {
+      "z_percent": {
+        "all": 0.114,
+        "p00_20": 0.277,
+        "p20_40": -0.049,
+        "p40_60": -0.075,
+        "p60_80": -0.108,
+        "p80_100": -0.133
+      },
+      "h_keep_percent": {
+        "all": 0.052,
+        "p00_20": 0.067,
+        "p20_40": 0.033,
+        "p40_60": -0.005,
+        "p60_80": -0.02,
+        "p80_100": -0.013
+      },
+      "h_reset_percent": {
+        "all": 0.108,
+        "p00_20": 0.249,
+        "p20_40": -0.036,
+        "p40_60": -0.133,
+        "p60_80": -0.164,
+        "p80_100": -0.129
+      },
+      "history_gain_pp": {
+        "all": -0.055,
+        "p00_20": -0.182,
+        "p20_40": 0.069,
+        "p40_60": 0.127,
+        "p60_80": 0.144,
+        "p80_100": 0.115
+      },
+      "h_minus_z_pp": {
+        "all": -0.062,
+        "p00_20": -0.209,
+        "p20_40": 0.083,
+        "p40_60": 0.07,
+        "p60_80": 0.088,
+        "p80_100": 0.12
+      }
+    },
+    "long_full_minus_long_d32": {
+      "z_percent": {
+        "all": 0.014,
+        "p00_20": 0.137,
+        "p20_40": -0.078,
+        "p40_60": -0.101,
+        "p60_80": -0.12,
+        "p80_100": -0.169
+      },
+      "h_keep_percent": {
+        "all": -0.047,
+        "p00_20": -0.049,
+        "p20_40": 0.0,
+        "p40_60": -0.027,
+        "p60_80": -0.019,
+        "p80_100": -0.015
+      },
+      "h_reset_percent": {
+        "all": 0.058,
+        "p00_20": 0.108,
+        "p20_40": 0.039,
+        "p40_60": 0.005,
+        "p60_80": 0.006,
+        "p80_100": 0.004
+      },
+      "history_gain_pp": {
+        "all": -0.106,
+        "p00_20": -0.157,
+        "p20_40": -0.039,
+        "p40_60": -0.033,
+        "p60_80": -0.026,
+        "p80_100": -0.019
+      },
+      "h_minus_z_pp": {
+        "all": -0.062,
+        "p00_20": -0.185,
+        "p20_40": 0.079,
+        "p40_60": 0.074,
+        "p60_80": 0.099,
+        "p80_100": 0.154
+      }
+    }
+  },
+  "rounding_checks": [
+    {
+      "condition": "E1_b12_skip_long32_a16",
+      "metric": "history_gain_pp",
+      "group": "all",
+      "provided": "0.620",
+      "from_displayed_scores": "0.621",
+      "error_pp": "-0.001"
+    },
+    {
+      "condition": "E1_b12_skip_long32_a16",
+      "metric": "history_gain_pp",
+      "group": "p60_80",
+      "provided": "-0.040",
+      "from_displayed_scores": "-0.039",
+      "error_pp": "-0.001"
+    },
+    {
+      "condition": "E1_b12_skip_long32_a16",
+      "metric": "history_gain_pp",
+      "group": "p80_100",
+      "provided": "-0.099",
+      "from_displayed_scores": "-0.100",
+      "error_pp": "0.001"
+    },
+    {
+      "condition": "E1_b12_skip_long32_a16",
+      "metric": "h_minus_z_pp",
+      "group": "p60_80",
+      "provided": "0.483",
+      "from_displayed_scores": "0.484",
+      "error_pp": "-0.001"
+    },
+    {
+      "condition": "E1_b12_skip_long512_d32",
+      "metric": "history_gain_pp",
+      "group": "all",
+      "provided": "0.671",
+      "from_displayed_scores": "0.670",
+      "error_pp": "0.001"
+    },
+    {
+      "condition": "E1_b12_skip_long512_d32",
+      "metric": "h_minus_z_pp",
+      "group": "all",
+      "provided": "0.354",
+      "from_displayed_scores": "0.353",
+      "error_pp": "0.001"
+    },
+    {
+      "condition": "E1_b12_skip_long512_d32",
+      "metric": "h_minus_z_pp",
+      "group": "p60_80",
+      "provided": "0.472",
+      "from_displayed_scores": "0.471",
+      "error_pp": "0.001"
+    },
+    {
+      "condition": "E1_b12_skip_long512",
+      "metric": "history_gain_pp",
+      "group": "p40_60",
+      "provided": "0.292",
+      "from_displayed_scores": "0.293",
+      "error_pp": "-0.001"
+    },
+    {
+      "condition": "E1_b12_skip_long512",
+      "metric": "history_gain_pp",
+      "group": "p60_80",
+      "provided": "0.104",
+      "from_displayed_scores": "0.105",
+      "error_pp": "-0.001"
+    },
+    {
+      "condition": "E1_b12_skip_long512",
+      "metric": "h_minus_z_pp",
+      "group": "p00_20",
+      "provided": "-0.189",
+      "from_displayed_scores": "-0.190",
+      "error_pp": "0.001"
+    },
+    {
+      "condition": "E1_b12_skip_long512",
+      "metric": "h_minus_z_pp",
+      "group": "p20_40",
+      "provided": "0.913",
+      "from_displayed_scores": "0.912",
+      "error_pp": "0.001"
+    },
+    {
+      "condition": "E1_b12_skip_long512",
+      "metric": "h_minus_z_pp",
+      "group": "p60_80",
+      "provided": "0.571",
+      "from_displayed_scores": "0.572",
+      "error_pp": "-0.001"
+    }
+  ],
+  "rounding_policy": "Preserve provided differences; independently rounded mIoU scores produce <=0.001pp discrepancies.",
+  "observation_count": 102,
+  "conclusions": [
+    "At matched T512 inputs, full BPTT did not improve h_keep or history gain over detach32 in this seed/budget.",
+    "Full-minus-detach32 reported h_keep all/Q1=-0.048/-0.049pp, history_gain=-0.105/-0.157pp.",
+    "T32-to-T512detach32 changes h_keep all/Q1 by +0.099/+0.116pp and z by +0.100/+0.140pp from displayed values.",
+    "Full T512 Q1 z28.141 exceeds h_keep27.951; provided h-z=-0.189pp, history gain remains+0.802pp.",
+    "Smaller keep/reset gap includes higher reset score: full-minus-detach reset all/Q1=+0.058/+0.108pp from display.",
+    "No statistical significance or LSTM-general incapacity claim; actual distant gradients and object retention unmeasured."
+  ],
+  "hypotheses_not_established": [
+    "Current RGB-distillation objective may not require task-useful distant history.",
+    "Nominal 512-window graph may still have negligible/underflowed early-time gradients.",
+    "Information may be lost or not read out usefully by the recurrent state/projection/head."
+  ],
+  "missing": [
+    "raw summary/plan/weights and direct hash verification",
+    "Stage1 loss/cosine/gradient traces and alpha",
+    "time-resolved gradients/internal state information",
+    "new-model same-object natural retention/exit results"
+  ],
+  "derived_difference_unit": "percentage points; every derived change subtracts the displayed metrics"
+}
