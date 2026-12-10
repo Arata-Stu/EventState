@@ -170,7 +170,7 @@ class SequenceRetentionBackend:
             raise ValueError("Nonfinite Semantic logits; predictions cannot be omitted")
         return logits.argmax(1)[0].cpu().numpy().astype(self._np.uint8)
 
-    def step(self,frame,predict=True):
+    def _frame_input(self,frame):
         torch=self._torch
         sequence=frame["sequence_name"]
         stamp,previous,index=(int(frame[k]) for k in ("timestamp","previous_timestamp","frame_index"))
@@ -184,11 +184,15 @@ class SequenceRetentionBackend:
         value=events[:,4:356].to(self.device)
         mean=value.new_tensor(list(self.cfg.dataset.representation.normalize_mean))[:,None,None]
         std=value.new_tensor(list(self.cfg.dataset.representation.normalize_std))[:,None,None]
-        value=((value-mean)/std)[None]
+        return ((value-mean)/std)[None], (sequence,stamp,index)
+
+    def step(self,frame,predict=True):
+        torch=self._torch
+        value, position = self._frame_input(frame)
         with torch.inference_mode():
             outputs=self.model(value[:,None],state=self.state)
             self.state=outputs["state"]
-            self._sequence,self._timestamp,self._frame_index=sequence,stamp,index
+            self._sequence,self._timestamp,self._frame_index=position
             if not predict:return None
             grid=tuple(v//int(self.model.event_encoder.patch_size) for v in value.shape[-2:])
             # Do not assume the z returned by a temporal forward equals the bare

@@ -49,10 +49,10 @@ def prediction_keys():
     return tuple(f"{condition}_{readout}" for condition in CONDITIONS for readout in READOUTS)
 
 
-def source_assets(plan):
+def source_assets(plan, conditions=CONDITIONS):
     """Bind all directly used weights and reports; never change source artifacts."""
     assets = {str(Path(plan["source_summary"]).resolve()): plan["source_summary_sha256"]}
-    for condition in CONDITIONS:
+    for condition in conditions:
         for feature in ("h", "z"):
             receipt = plan["models"][condition][feature]
             for field, digest in (("head", "head_sha256"), ("checkpoint", "backbone_sha256"), ("report", "report_sha256")):
@@ -74,13 +74,14 @@ def source_assets(plan):
 
 
 class InputProgress:
-    def __init__(self, scene, status_path=None):
+    def __init__(self, scene, status_path=None, *, episode_phase="rendering native episode"):
         self.scene, self.path = scene, status_path
         self.started = time.time()
         self.total = scene["warmup_frames_before_start"] + scene["frames"]
         self.completed, self.next_report = 0, 0.
         self.observations = deque(maxlen=8)
         self.phase = None
+        self.episode_phase = episode_phase
 
     def report(self, phase, *, force=False, **extra):
         now = time.time()
@@ -97,7 +98,7 @@ class InputProgress:
         if phase == "warmup from sequence start":
             phase_completed = min(self.completed, self.scene["warmup_frames_before_start"])
             phase_total = self.scene["warmup_frames_before_start"]
-        elif phase == "rendering native episode":
+        elif phase == self.episode_phase:
             phase_completed = max(0, self.completed - self.scene["warmup_frames_before_start"])
             phase_total = self.scene["frames"]
         else:
@@ -123,7 +124,8 @@ class InputProgress:
                 raise ValueError("Replay consumed more inputs than the selected prefix and scene")
             yield frame
             self.completed = max(self.completed, number)
-            phase = "warmup from sequence start" if self.completed <= self.scene["warmup_frames_before_start"] else "rendering native episode"
+            phase = ("warmup from sequence start" if self.completed <= self.scene["warmup_frames_before_start"]
+                     else self.episode_phase)
             self.report(phase)
 
 

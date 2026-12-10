@@ -114,6 +114,27 @@ class PatchwiseLSTM(TemporalBackbone):
         ).permute(0, 2, 1, 3).contiguous()
         return output, new_state
 
+    def forward_gated_step(
+        self, z: Tensor, state: TemporalState, *, retention: Tensor
+    ) -> tuple[Tensor, LSTMState]:
+        """Blend the previous and proposed h/c per patch, then read the blended h."""
+        if z.ndim != 3 or z.shape[-1] != self.input_dim:
+            raise ValueError("Gated LSTM step expects [batch, patches, input_dim]")
+        batch, patches, _ = z.shape
+        if (retention.shape != (batch, patches) or retention.device != z.device
+                or not retention.is_floating_point()
+                or not ((retention >= 0) & (retention <= 1)).all()):
+            raise ValueError("Retention must have one coefficient in [0,1] per input patch")
+        previous = self._validate_state(state, flattened_batch=batch * patches)
+        _, proposed = self.lstm(z.reshape(batch * patches, 1, self.input_dim), previous)
+        if previous is None:
+            previous = tuple(torch.zeros_like(value) for value in proposed)
+        keep = retention.to(dtype=proposed[0].dtype).reshape(1, batch * patches, 1)
+        hidden = keep * previous[0] + (1 - keep) * proposed[0]
+        cell = keep * previous[1] + (1 - keep) * proposed[1]
+        output = self.output_projection(hidden[-1].reshape(batch, patches, self.hidden_dim))
+        return output, (hidden, cell)
+
 
 PatchwiseLSTMTemporalBackbone = PatchwiseLSTM
 

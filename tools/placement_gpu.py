@@ -16,7 +16,7 @@ def semantic_worker_gpus(proc_root=Path('/proc')):
             'run_placement_semantic.py', 'run_encoder_only_semantic.py',
             'run_memory_ablation_stage1.py', 'run_memory_ablation_semantic.py',
             'run_sequence_length_stage1.py', 'run_sequence_length_semantic.py',
-            'render_sequence_retention_episode.py', 'render_sequence_branch_episode.py',
+            'render_sequence_retention_episode.py', 'render_sequence_branch_episode.py', 'eval_sequence_activity_gate.py',
             'train_m3ed_semantic_joint.py', 'eval_m3ed_semantic_joint.py',
             'probe_sequence_memory_worker.py', 'train_long_sequence.py',
             'run_long_sequence_semantic.py')}

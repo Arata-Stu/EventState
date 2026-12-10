@@ -2,6 +2,8 @@
 
 最終更新: 2026-12-11
 
+2026-12-11、TESPECの活動量依存減衰を参考に、既存T32最終残差 `E1_b12_skip_seq32` の通常推論と局所活動ゲートを同一入力・ViT・h用headで比較する処理を実装した。h/c候補を局所GEP発火画素率で混合し、既定は近傍半径1パッチ・更新候補の重みが半分になる発火画素率1%。M3ED UCity・Rittenhouseの既存区間を系列先頭から最大2 GPUで評価し、車再現率・車→道路・非車上の偽陽性を集計する。UCityは既存固定ROIも集計。サーバー同期後 `env/bin/python -m tools.eval_sequence_activity_gate --follow --gpus 0,1,2`、出力 `outputs/sequence_activity_gate_20261211/summary.json`。手順・入力と評価の制約は `docs/sequence_retention_review.md`。実GPU精度・所要時間は未測定で、学習・推論の起動は行っていない。
+
 2026-12-11、ユーザー依頼でRGB/BGRの教師/Stage1影響を監査。台帳§143、docs/m3ed_rgb_color_audit_20261211.md/記録JSON。公式M3EDの3ch BGR→prepare_m3edでPIL無交換PNG→同aligned_rgbからRGB前提DINO教師token→Stage1 cache蒸留の経路を確認し、動画限定の保証はできない。M3ED E0/E1/E2等でそのcacheを使っていればtarget/初期値へ波及、既存cos .98は正色の証明ではない。GEP/活動統計・公式整数targetsは直接別系統、DSECはcv2入出力の対応する経路で同じ欠陥は未検出。ユーザーはraw H5が今参照不可と回答、こちらもサーバーSSH認証不可のため実cacheの由来はまだ未実証。read-only tools/audit_m3ed_teacher_color.pyを実装、実T32 checkpoint configのtrain3中間1枚ずつで現PNG/RB交換PNGからDINOをCPU4threads再抽出し保存cacheと照合、teacherSHA/metadata/前後inputhash検査。18stdlib/AST/help通過、実特徴比較はサーバー待ち。既存画像/cache/model/実行中jobは変更・停止せず、影響確定前に上書きしない。M3EDを正しいRGB教師条件の証拠としての解釈は実体監査まで保留。読取監査コマンドは文書参照。
 
 2026-12-11、ユーザーが4分割動画のRGB/BGR順を指摘。元比較動画の参照RGBだけR/Bを交換し、`outputs/sequence_retention_four_panel_20261211/m3ed_ucity_T32_rgb_event_h_vs_z_rgb_corrected.mp4` を作成。イベント／予測／凡例の枝へchannel mixerは適用せず、元3x3動画から再編集。1280x932・60.68秒・1,517フレーム、全PTS一致、1秒frameを目視。受領JSONにcorrectionとpreferred_outputを追加、旧動画も保持。参照読込コードはprepared PNGをRGBとして読むが、raw HDF5の色規約・元prepared画像は今回未照合なので原因箇所は未確定。データ準備／教師／学習／定量評価は変更していない。 追加の公式コード監査ではM3ED converterがcv_bridge passthrough/OpenCV BGRを保存し、現prepare_m3edが無交換でPIL保存する経路を確認。R/B取り違えの有力根拠だが、対象raw/preparedと既存教師cache作成履歴は未照合で、教師・学習への影響は未判定。公式URLは動画記録JSONに保存。
