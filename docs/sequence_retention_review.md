@@ -112,4 +112,4 @@ env/bin/python -m tools.eval_sequence_activity_gate --follow --gpus 0,1,2
 
 既定の `--source-plan` は `outputs/sequence_retention_review_20261209/plan.json`。同じUCity・Rittenhouse区間の入力時計とT32の重み・headの証跡を再利用する。`--plan` で設定だけ確認できる。起動時にサーバーCPUの小テンソルテストを実行し、2系列を空きGPUへ最大2並列で割り当てる。`--follow` はログを `outputs/sequence_activity_gate_20261211.log` に保存する。別端末では `tail -f outputs/sequence_activity_gate_20261211.log` で追跡できる。系列先頭からの状態更新と評価区間の残り時間・JST終了見込みは、各工程の実測速度で表示する。GPU待ち・モデル読込・最終照合を含む全体所要時間は未計測。
 
-出力は `outputs/sequence_activity_gate_20261211/summary.json` と各系列の `metrics.json`・`frames.csv`。前後を含む区間集計と低活動開始後の1秒ごとの値を保存し、車のIoU・再現率・道路への誤分類率・非車画素に対する車の偽陽性率を記録する。UCityでは既存の固定車体ROIも測る。回復区間の偽陽性は参考指標で、同一物体の退出を自動判定しない。CSVには全表示窓の平均保持率と無発火近傍パッチ率も含める。別パラメータの試行・失敗後の再実行は `--output` に新しいディレクトリを指定する。実GPUの保持改善と偽陽性は未測定。
+出力は `outputs/sequence_activity_gate_20261211/summary.json` と各系列の `metrics.json`・`frames.csv`。前後を含む区間集計と低活動開始後の1秒ごとの値を保存し、車のIoU・再現率・道路への誤分類率・非車画素に対する車の偽陽性率を記録する。UCityでは既存の固定車体ROIも測る。回復区間の偽陽性は参考指標で、同一物体の退出を自動判定しない。CSVには全表示窓の平均保持率と無発火近傍パッチ率も含める。別パラメータの試行・失敗後の再実行は `--output` に新しいディレクトリを指定する。初回の受領結果は[実験台帳§147](experiment_results.md#147-局所活動ゲートで車iouは上昇しucity前方車の認識改善は限定的2026-12-11)を参照。

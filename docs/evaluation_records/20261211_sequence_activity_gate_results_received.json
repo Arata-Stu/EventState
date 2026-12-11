@@ -1,0 +1,920 @@
+{
+  "received_date_jst": "2026-12-11",
+  "received_root": "/Users/at/Downloads/sequence_activity_gate_20261211",
+  "server_root": "/home/iASL/Arata_repo/EventState/outputs/sequence_activity_gate_20261211",
+  "seed": 0,
+  "split": "M3ED common train3 / public val2",
+  "seed_split_basis": "source study §§125–126",
+  "analysis_units": "metrics in fractions, counts in pixels; aggregate confusion before ratios",
+  "fixed_roi_scope": "fixed native image rectangle, posthoc; no instance correspondence; InternImage pseudo-labels",
+  "identity": {
+    "study": "sequence_activity_gate",
+    "source_plan": "/home/iASL/Arata_repo/EventState/outputs/sequence_retention_review_20261209/plan.json",
+    "source_plan_sha256": "fde9bfbf2c42badc46ad5ee2cb49ee97861c36a1f1c642ea6d5851424b2d8824",
+    "half_occupancy": 0.01,
+    "radius_patches": 1,
+    "condition": "E1_b12_skip_seq32",
+    "policies": [
+      "continuous",
+      "local_activity_gate"
+    ]
+  },
+  "file_sha256": {
+    "plan.json": "60096c8bb2ce0d71d8cbc76edfbbac085f2c0186b4afc78905be8a10f6affa2a",
+    "summary.json": "d2029cc07c1221209d530090e0114bd83ad63dda91e6908e415127e86f2d3568"
+  },
+  "episodes": {
+    "car_urban_day_ucity_small_loop": {
+      "gpu": 0,
+      "completed_inputs": 7829,
+      "frames": 1516,
+      "source_q1_us": [
+        257560000,
+        308200000
+      ],
+      "artifact_sha256": {
+        "frames.csv": "3dfce0bc08a9bed1d6d549038c993fe6319f588cf66dfbc17a89b7dd2605b45c",
+        "metrics.json": "a78eb325abba72462586ff179f3e01ab999c11d8010fbf0309a62cfe5ab8f943"
+      },
+      "backbone_sha256": "cbeb087fb145df58bafd6cbb4d0de08f4cbc10ce5dac53993fca0d07f449606c",
+      "h_head_sha256": "30e75715d9d66a8e0a7b8783154892219e67a0bcb411d4734987530757a6141d",
+      "prior_normal_per_frame_metrics_identical": true,
+      "scopes": {
+        "image": {
+          "all": {
+            "frames": 1516,
+            "evaluated_frames": 1516,
+            "metrics": {
+              "continuous": {
+                "mIoU": 0.2658872095116254,
+                "car_IoU": 0.3202375378155444,
+                "car_recall": 0.4645115829357276,
+                "car_to_road_fraction": 0.37661795142518395,
+                "car_precision": 0.5076443191416408,
+                "car_false_positive_rate": 0.06271241994770162,
+                "evaluated_pixels": 289299796,
+                "car_gt_pixels": 35349717,
+                "car_true_positive_pixels": 16420353,
+                "car_to_road_pixels": 13313338,
+                "noncar_gt_pixels": 253950079,
+                "car_false_positive_pixels": 15925824
+              },
+              "local_activity_gate": {
+                "mIoU": 0.2689816497608778,
+                "car_IoU": 0.347562682006517,
+                "car_recall": 0.4745854118153195,
+                "car_to_road_fraction": 0.36889585282959975,
+                "car_precision": 0.5649473075472851,
+                "car_false_positive_rate": 0.050872829222470925,
+                "evaluated_pixels": 289299796,
+                "car_gt_pixels": 35349717,
+                "car_true_positive_pixels": 16776460,
+                "car_to_road_pixels": 13040364,
+                "noncar_gt_pixels": 253950079,
+                "car_false_positive_pixels": 12919159
+              }
+            }
+          },
+          "prefix": {
+            "frames": 126,
+            "evaluated_frames": 126,
+            "metrics": {
+              "continuous": {
+                "mIoU": 0.42345894725230304,
+                "car_IoU": 0.740778452091877,
+                "car_recall": 0.887079987010974,
+                "car_to_road_fraction": 0.02025467468170925,
+                "car_precision": 0.8179041076092021,
+                "car_false_positive_rate": 0.026574255317823734,
+                "evaluated_pixels": 24044706,
+                "car_gt_pixels": 2851638,
+                "car_true_positive_pixels": 2529631,
+                "car_to_road_pixels": 57759,
+                "noncar_gt_pixels": 21193068,
+                "car_false_positive_pixels": 563190
+              },
+              "local_activity_gate": {
+                "mIoU": 0.42540775075576653,
+                "car_IoU": 0.7407761525855939,
+                "car_recall": 0.8870813897135611,
+                "car_to_road_fraction": 0.020250817249594794,
+                "car_precision": 0.8179001119035864,
+                "car_false_positive_rate": 0.026575010281663796,
+                "evaluated_pixels": 24044706,
+                "car_gt_pixels": 2851638,
+                "car_true_positive_pixels": 2529635,
+                "car_to_road_pixels": 57748,
+                "noncar_gt_pixels": 21193068,
+                "car_false_positive_pixels": 563206
+              }
+            }
+          },
+          "q1": {
+            "frames": 1266,
+            "evaluated_frames": 1266,
+            "metrics": {
+              "continuous": {
+                "mIoU": 0.22930086880175776,
+                "car_IoU": 0.2605859035773777,
+                "car_recall": 0.39082372728517617,
+                "car_to_road_fraction": 0.43471180963103273,
+                "car_precision": 0.43882594372834766,
+                "car_false_positive_rate": 0.07154870532173506,
+                "evaluated_pixels": 241592046,
+                "car_gt_pixels": 30254637,
+                "car_true_positive_pixels": 11824230,
+                "car_to_road_pixels": 13152048,
+                "noncar_gt_pixels": 211337409,
+                "car_false_positive_pixels": 15120918
+              },
+              "local_activity_gate": {
+                "mIoU": 0.2283587879015978,
+                "car_IoU": 0.28748344006667165,
+                "car_recall": 0.4025940552517619,
+                "car_to_road_fraction": 0.4256894901763323,
+                "car_precision": 0.5013612940855411,
+                "car_false_positive_rate": 0.057321574336136584,
+                "evaluated_pixels": 241592046,
+                "car_gt_pixels": 30254637,
+                "car_true_positive_pixels": 12180337,
+                "car_to_road_pixels": 12879081,
+                "noncar_gt_pixels": 211337409,
+                "car_false_positive_pixels": 12114193
+              }
+            }
+          },
+          "recovery": {
+            "frames": 124,
+            "evaluated_frames": 124,
+            "metrics": {
+              "continuous": {
+                "mIoU": 0.518916295564183,
+                "car_IoU": 0.8315334477727372,
+                "car_recall": 0.9211256631550983,
+                "car_to_road_fraction": 0.04614828464475569,
+                "car_precision": 0.8952798014736973,
+                "car_false_positive_rate": 0.011284803517824467,
+                "evaluated_pixels": 23663044,
+                "car_gt_pixels": 2243442,
+                "car_true_positive_pixels": 2066492,
+                "car_to_road_pixels": 103531,
+                "noncar_gt_pixels": 21419602,
+                "car_false_positive_pixels": 241716
+              },
+              "local_activity_gate": {
+                "mIoU": 0.5194998341299112,
+                "car_IoU": 0.8315171161137002,
+                "car_recall": 0.921123880180544,
+                "car_to_road_fraction": 0.046150067619309974,
+                "car_precision": 0.8952625541103035,
+                "car_false_positive_rate": 0.011286857710988281,
+                "evaluated_pixels": 23663044,
+                "car_gt_pixels": 2243442,
+                "car_true_positive_pixels": 2066488,
+                "car_to_road_pixels": 103535,
+                "noncar_gt_pixels": 21419602,
+                "car_false_positive_pixels": 241760
+              }
+            }
+          }
+        },
+        "fixed_car_roi": {
+          "all": {
+            "frames": 1516,
+            "evaluated_frames": 1516,
+            "metrics": {
+              "continuous": {
+                "mIoU": 0.34001931865000473,
+                "car_IoU": 0.30575227859593146,
+                "car_recall": 0.307776074735698,
+                "car_to_road_fraction": 0.692223925264302,
+                "car_precision": 0.9789466491203707,
+                "car_false_positive_rate": 0.025384830054618182,
+                "evaluated_pixels": 5457600,
+                "car_gt_pixels": 4328855,
+                "car_true_positive_pixels": 1332318,
+                "car_to_road_pixels": 2996537,
+                "noncar_gt_pixels": 1128745,
+                "car_false_positive_pixels": 28653
+              },
+              "local_activity_gate": {
+                "mIoU": 0.35127101939302025,
+                "car_IoU": 0.3322336614302831,
+                "car_recall": 0.3345609866812356,
+                "car_to_road_fraction": 0.6654390133187644,
+                "car_precision": 0.9794912720903023,
+                "car_false_positive_rate": 0.026865235283434256,
+                "evaluated_pixels": 5457600,
+                "car_gt_pixels": 4328855,
+                "car_true_positive_pixels": 1448266,
+                "car_to_road_pixels": 2880589,
+                "noncar_gt_pixels": 1128745,
+                "car_false_positive_pixels": 30324
+              }
+            }
+          },
+          "prefix": {
+            "frames": 126,
+            "evaluated_frames": 126,
+            "metrics": {
+              "continuous": {
+                "mIoU": 0.9190498879850394,
+                "car_IoU": 0.8691934960441355,
+                "car_recall": 0.9561042861714961,
+                "car_to_road_fraction": 0.0438957138285039,
+                "car_precision": 0.905320822891777,
+                "car_false_positive_rate": 0.021814793131415128,
+                "evaluated_pixels": 453600,
+                "car_gt_pixels": 81238,
+                "car_true_positive_pixels": 77672,
+                "car_to_road_pixels": 3566,
+                "noncar_gt_pixels": 372362,
+                "car_false_positive_pixels": 8123
+              },
+              "local_activity_gate": {
+                "mIoU": 0.9190498879850394,
+                "car_IoU": 0.8691934960441355,
+                "car_recall": 0.9561042861714961,
+                "car_to_road_fraction": 0.0438957138285039,
+                "car_precision": 0.905320822891777,
+                "car_false_positive_rate": 0.021814793131415128,
+                "evaluated_pixels": 453600,
+                "car_gt_pixels": 81238,
+                "car_true_positive_pixels": 77672,
+                "car_to_road_pixels": 3566,
+                "noncar_gt_pixels": 372362,
+                "car_false_positive_pixels": 8123
+              }
+            }
+          },
+          "q1": {
+            "frames": 1266,
+            "evaluated_frames": 1266,
+            "metrics": {
+              "continuous": {
+                "mIoU": 0.19080906195977565,
+                "car_IoU": 0.2939608329006633,
+                "car_recall": 0.29537644283841974,
+                "car_to_road_fraction": 0.7046235571615802,
+                "car_precision": 0.983958133512561,
+                "car_false_positive_rate": 0.06598748963652845,
+                "evaluated_pixels": 4557600,
+                "car_gt_pixels": 4247617,
+                "car_true_positive_pixels": 1254646,
+                "car_to_road_pixels": 2992971,
+                "noncar_gt_pixels": 309983,
+                "car_false_positive_pixels": 20455
+              },
+              "local_activity_gate": {
+                "mIoU": 0.20566179910973623,
+                "car_IoU": 0.32100152163725076,
+                "car_recall": 0.3226736308852705,
+                "car_to_road_fraction": 0.6773263691147295,
+                "car_precision": 0.9841131024182894,
+                "car_false_positive_rate": 0.0713781078317198,
+                "evaluated_pixels": 4557600,
+                "car_gt_pixels": 4247617,
+                "car_true_positive_pixels": 1370594,
+                "car_to_road_pixels": 2877023,
+                "noncar_gt_pixels": 309983,
+                "car_false_positive_pixels": 22126
+              }
+            }
+          },
+          "recovery": {
+            "frames": 124,
+            "evaluated_frames": 124,
+            "metrics": {
+              "continuous": {
+                "mIoU": 0.4811164060699175,
+                "car_IoU": 0.0,
+                "car_recall": null,
+                "car_to_road_fraction": null,
+                "car_precision": 0.0,
+                "car_false_positive_rate": 0.00016801075268817206,
+                "evaluated_pixels": 446400,
+                "car_gt_pixels": 0,
+                "car_true_positive_pixels": 0,
+                "car_to_road_pixels": 0,
+                "noncar_gt_pixels": 446400,
+                "car_false_positive_pixels": 75
+              },
+              "local_activity_gate": {
+                "mIoU": 0.4811164060699175,
+                "car_IoU": 0.0,
+                "car_recall": null,
+                "car_to_road_fraction": null,
+                "car_precision": 0.0,
+                "car_false_positive_rate": 0.00016801075268817206,
+                "evaluated_pixels": 446400,
+                "car_gt_pixels": 0,
+                "car_true_positive_pixels": 0,
+                "car_to_road_pixels": 0,
+                "noncar_gt_pixels": 446400,
+                "car_false_positive_pixels": 75
+              }
+            }
+          }
+        }
+      },
+      "prior_full_image_normal_confusion_identical": true,
+      "q1_car_iou_decomposition_tp_first": {
+        "additional_true_positives": 0.007847992162299755,
+        "fewer_false_positives": 0.019049544326994183
+      },
+      "fixed_car_roi_xyxy": [
+        330,
+        245,
+        390,
+        305
+      ],
+      "roi_elapsed": {
+        "0-1": {
+          "frames": 25,
+          "metrics": {
+            "continuous": {
+              "mIoU": 0.782553369547999,
+              "car_IoU": 0.9465473732507456,
+              "car_recall": 0.9991206046161886,
+              "car_to_road_fraction": 0.000879395383811478,
+              "car_precision": 0.9473366202629544,
+              "car_false_positive_rate": 0.37774118054953626,
+              "evaluated_pixels": 90000,
+              "car_gt_pixels": 78463,
+              "car_true_positive_pixels": 78394,
+              "car_to_road_pixels": 69,
+              "noncar_gt_pixels": 11537,
+              "car_false_positive_pixels": 4358
+            },
+            "local_activity_gate": {
+              "mIoU": 0.7826509609867678,
+              "car_IoU": 0.9465702314686244,
+              "car_recall": 0.9991206046161886,
+              "car_to_road_fraction": 0.000879395383811478,
+              "car_precision": 0.9473595166163142,
+              "car_false_positive_rate": 0.377567825257866,
+              "evaluated_pixels": 90000,
+              "car_gt_pixels": 78463,
+              "car_true_positive_pixels": 78394,
+              "car_to_road_pixels": 69,
+              "noncar_gt_pixels": 11537,
+              "car_false_positive_pixels": 4356
+            },
+            "prior_encoder_only_z": {
+              "mIoU": 0.6909899528688169,
+              "car_IoU": 0.9257834169371496,
+              "car_recall": 0.9996686336234913,
+              "car_to_road_fraction": 0.00033136637650867286,
+              "car_precision": 0.9260676041039445,
+              "car_false_positive_rate": 0.5427754182196411,
+              "evaluated_pixels": 90000,
+              "car_gt_pixels": 78463,
+              "car_true_positive_pixels": 78437,
+              "car_to_road_pixels": 26,
+              "noncar_gt_pixels": 11537,
+              "car_false_positive_pixels": 6262
+            }
+          }
+        },
+        "1-5": {
+          "frames": 100,
+          "metrics": {
+            "continuous": {
+              "mIoU": 0.31837777777777776,
+              "car_IoU": 0.6367555555555555,
+              "car_recall": 0.636874084899134,
+              "car_to_road_fraction": 0.363125915100866,
+              "car_precision": 0.9997078050929136,
+              "car_false_positive_rate": 1.0,
+              "evaluated_pixels": 360000,
+              "car_gt_pixels": 359933,
+              "car_true_positive_pixels": 229232,
+              "car_to_road_pixels": 130701,
+              "noncar_gt_pixels": 67,
+              "car_false_positive_pixels": 67
+            },
+            "local_activity_gate": {
+              "mIoU": 0.3263986111111111,
+              "car_IoU": 0.6527972222222223,
+              "car_recall": 0.6529187376539523,
+              "car_to_road_fraction": 0.34708126234604775,
+              "car_precision": 0.9997149833669398,
+              "car_false_positive_rate": 1.0,
+              "evaluated_pixels": 360000,
+              "car_gt_pixels": 359933,
+              "car_true_positive_pixels": 235007,
+              "car_to_road_pixels": 124926,
+              "noncar_gt_pixels": 67,
+              "car_false_positive_pixels": 67
+            },
+            "prior_encoder_only_z": {
+              "mIoU": 0.3172888888888889,
+              "car_IoU": 0.6345777777777778,
+              "car_recall": 0.6346959017372678,
+              "car_to_road_fraction": 0.36530409826273225,
+              "car_precision": 0.999706802616896,
+              "car_false_positive_rate": 1.0,
+              "evaluated_pixels": 360000,
+              "car_gt_pixels": 359933,
+              "car_true_positive_pixels": 228448,
+              "car_to_road_pixels": 131485,
+              "noncar_gt_pixels": 67,
+              "car_false_positive_pixels": 67
+            }
+          }
+        },
+        "5-10": {
+          "frames": 125,
+          "metrics": {
+            "continuous": {
+              "mIoU": 0.0074466666666666665,
+              "car_IoU": 0.014893333333333333,
+              "car_recall": 0.014893333333333333,
+              "car_to_road_fraction": 0.9851066666666667,
+              "car_precision": 1.0,
+              "car_false_positive_rate": null,
+              "evaluated_pixels": 450000,
+              "car_gt_pixels": 450000,
+              "car_true_positive_pixels": 6702,
+              "car_to_road_pixels": 443298,
+              "noncar_gt_pixels": 0,
+              "car_false_positive_pixels": 0
+            },
+            "local_activity_gate": {
+              "mIoU": 0.03189,
+              "car_IoU": 0.06378,
+              "car_recall": 0.06378,
+              "car_to_road_fraction": 0.93622,
+              "car_precision": 1.0,
+              "car_false_positive_rate": null,
+              "evaluated_pixels": 450000,
+              "car_gt_pixels": 450000,
+              "car_true_positive_pixels": 28701,
+              "car_to_road_pixels": 421299,
+              "noncar_gt_pixels": 0,
+              "car_false_positive_pixels": 0
+            },
+            "prior_encoder_only_z": {
+              "mIoU": 0.02188,
+              "car_IoU": 0.04376,
+              "car_recall": 0.04376,
+              "car_to_road_fraction": 0.95624,
+              "car_precision": 1.0,
+              "car_false_positive_rate": null,
+              "evaluated_pixels": 450000,
+              "car_gt_pixels": 450000,
+              "car_true_positive_pixels": 19692,
+              "car_to_road_pixels": 430308,
+              "noncar_gt_pixels": 0,
+              "car_false_positive_pixels": 0
+            }
+          }
+        },
+        "10-20": {
+          "frames": 250,
+          "metrics": {
+            "continuous": {
+              "mIoU": 0.008431111111111111,
+              "car_IoU": 0.016862222222222223,
+              "car_recall": 0.016862222222222223,
+              "car_to_road_fraction": 0.9831377777777778,
+              "car_precision": 1.0,
+              "car_false_positive_rate": null,
+              "evaluated_pixels": 900000,
+              "car_gt_pixels": 900000,
+              "car_true_positive_pixels": 15176,
+              "car_to_road_pixels": 884824,
+              "noncar_gt_pixels": 0,
+              "car_false_positive_pixels": 0
+            },
+            "local_activity_gate": {
+              "mIoU": 0.020852222222222223,
+              "car_IoU": 0.04170444444444445,
+              "car_recall": 0.04170444444444445,
+              "car_to_road_fraction": 0.9582955555555556,
+              "car_precision": 1.0,
+              "car_false_positive_rate": null,
+              "evaluated_pixels": 900000,
+              "car_gt_pixels": 900000,
+              "car_true_positive_pixels": 37534,
+              "car_to_road_pixels": 862466,
+              "noncar_gt_pixels": 0,
+              "car_false_positive_pixels": 0
+            },
+            "prior_encoder_only_z": {
+              "mIoU": 0.020418333333333333,
+              "car_IoU": 0.04083666666666667,
+              "car_recall": 0.04083666666666667,
+              "car_to_road_fraction": 0.9591633333333334,
+              "car_precision": 1.0,
+              "car_false_positive_rate": null,
+              "evaluated_pixels": 900000,
+              "car_gt_pixels": 900000,
+              "car_true_positive_pixels": 36753,
+              "car_to_road_pixels": 863247,
+              "noncar_gt_pixels": 0,
+              "car_false_positive_pixels": 0
+            }
+          }
+        },
+        "5-20": {
+          "frames": 375,
+          "metrics": {
+            "continuous": {
+              "mIoU": 0.008102962962962963,
+              "car_IoU": 0.016205925925925926,
+              "car_recall": 0.016205925925925926,
+              "car_to_road_fraction": 0.983794074074074,
+              "car_precision": 1.0,
+              "car_false_positive_rate": null,
+              "evaluated_pixels": 1350000,
+              "car_gt_pixels": 1350000,
+              "car_true_positive_pixels": 21878,
+              "car_to_road_pixels": 1328122,
+              "noncar_gt_pixels": 0,
+              "car_false_positive_pixels": 0
+            },
+            "local_activity_gate": {
+              "mIoU": 0.02453148148148148,
+              "car_IoU": 0.04906296296296296,
+              "car_recall": 0.04906296296296296,
+              "car_to_road_fraction": 0.950937037037037,
+              "car_precision": 1.0,
+              "car_false_positive_rate": null,
+              "evaluated_pixels": 1350000,
+              "car_gt_pixels": 1350000,
+              "car_true_positive_pixels": 66235,
+              "car_to_road_pixels": 1283765,
+              "noncar_gt_pixels": 0,
+              "car_false_positive_pixels": 0
+            }
+          }
+        },
+        "20-30": {
+          "frames": 250,
+          "metrics": {
+            "continuous": {
+              "mIoU": 0.22505055555555556,
+              "car_IoU": 0.4501011111111111,
+              "car_recall": 0.4501011111111111,
+              "car_to_road_fraction": 0.5498988888888889,
+              "car_precision": 1.0,
+              "car_false_positive_rate": null,
+              "evaluated_pixels": 900000,
+              "car_gt_pixels": 900000,
+              "car_true_positive_pixels": 405091,
+              "car_to_road_pixels": 494909,
+              "noncar_gt_pixels": 0,
+              "car_false_positive_pixels": 0
+            },
+            "local_activity_gate": {
+              "mIoU": 0.23220166666666667,
+              "car_IoU": 0.46440333333333333,
+              "car_recall": 0.46440333333333333,
+              "car_to_road_fraction": 0.5355966666666667,
+              "car_precision": 1.0,
+              "car_false_positive_rate": null,
+              "evaluated_pixels": 900000,
+              "car_gt_pixels": 900000,
+              "car_true_positive_pixels": 417963,
+              "car_to_road_pixels": 482037,
+              "noncar_gt_pixels": 0,
+              "car_false_positive_pixels": 0
+            },
+            "prior_encoder_only_z": {
+              "mIoU": 0.23035555555555556,
+              "car_IoU": 0.4607111111111111,
+              "car_recall": 0.4607111111111111,
+              "car_to_road_fraction": 0.5392888888888889,
+              "car_precision": 1.0,
+              "car_false_positive_rate": null,
+              "evaluated_pixels": 900000,
+              "car_gt_pixels": 900000,
+              "car_true_positive_pixels": 414640,
+              "car_to_road_pixels": 485360,
+              "noncar_gt_pixels": 0,
+              "car_false_positive_pixels": 0
+            }
+          }
+        },
+        "30-40": {
+          "frames": 250,
+          "metrics": {
+            "continuous": {
+              "mIoU": 0.04178777777777778,
+              "car_IoU": 0.08357555555555556,
+              "car_recall": 0.08357555555555556,
+              "car_to_road_fraction": 0.9164244444444445,
+              "car_precision": 1.0,
+              "car_false_positive_rate": null,
+              "evaluated_pixels": 900000,
+              "car_gt_pixels": 900000,
+              "car_true_positive_pixels": 75218,
+              "car_to_road_pixels": 824782,
+              "noncar_gt_pixels": 0,
+              "car_false_positive_pixels": 0
+            },
+            "local_activity_gate": {
+              "mIoU": 0.05916166666666667,
+              "car_IoU": 0.11832333333333334,
+              "car_recall": 0.11832333333333334,
+              "car_to_road_fraction": 0.8816766666666667,
+              "car_precision": 1.0,
+              "car_false_positive_rate": null,
+              "evaluated_pixels": 900000,
+              "car_gt_pixels": 900000,
+              "car_true_positive_pixels": 106491,
+              "car_to_road_pixels": 793509,
+              "noncar_gt_pixels": 0,
+              "car_false_positive_pixels": 0
+            },
+            "prior_encoder_only_z": {
+              "mIoU": 0.02916388888888889,
+              "car_IoU": 0.05832777777777778,
+              "car_recall": 0.05832777777777778,
+              "car_to_road_fraction": 0.9416722222222222,
+              "car_precision": 1.0,
+              "car_false_positive_rate": null,
+              "evaluated_pixels": 900000,
+              "car_gt_pixels": 900000,
+              "car_true_positive_pixels": 52495,
+              "car_to_road_pixels": 847505,
+              "noncar_gt_pixels": 0,
+              "car_false_positive_pixels": 0
+            }
+          }
+        },
+        "5-40": {
+          "frames": 875,
+          "metrics": {
+            "continuous": {
+              "mIoU": 0.07971222222222223,
+              "car_IoU": 0.15942444444444445,
+              "car_recall": 0.15942444444444445,
+              "car_to_road_fraction": 0.8405755555555555,
+              "car_precision": 1.0,
+              "car_false_positive_rate": null,
+              "evaluated_pixels": 3150000,
+              "car_gt_pixels": 3150000,
+              "car_true_positive_pixels": 502187,
+              "car_to_road_pixels": 2647813,
+              "noncar_gt_pixels": 0,
+              "car_false_positive_pixels": 0
+            },
+            "local_activity_gate": {
+              "mIoU": 0.09376015873015874,
+              "car_IoU": 0.18752031746031747,
+              "car_recall": 0.18752031746031747,
+              "car_to_road_fraction": 0.8124796825396825,
+              "car_precision": 1.0,
+              "car_false_positive_rate": null,
+              "evaluated_pixels": 3150000,
+              "car_gt_pixels": 3150000,
+              "car_true_positive_pixels": 590689,
+              "car_to_road_pixels": 2559311,
+              "noncar_gt_pixels": 0,
+              "car_false_positive_pixels": 0
+            }
+          }
+        },
+        "40-50.64": {
+          "frames": 266,
+          "metrics": {
+            "continuous": {
+              "mIoU": 0.6047024486203982,
+              "car_IoU": 0.6587668881645492,
+              "car_recall": 0.6747858457179003,
+              "car_to_road_fraction": 0.32521415428209965,
+              "car_precision": 0.9652174290407345,
+              "car_false_positive_rate": 0.05372361995984972,
+              "evaluated_pixels": 957600,
+              "car_gt_pixels": 659221,
+              "car_true_positive_pixels": 444833,
+              "car_to_road_pixels": 214388,
+              "noncar_gt_pixels": 298379,
+              "car_false_positive_pixels": 16030
+            },
+            "local_activity_gate": {
+              "mIoU": 0.6303412496684604,
+              "car_IoU": 0.6891526966099591,
+              "car_recall": 0.707659495070697,
+              "car_to_road_fraction": 0.2923405049293029,
+              "car_precision": 0.9634391902636682,
+              "car_false_positive_rate": 0.05933058291635805,
+              "evaluated_pixels": 957600,
+              "car_gt_pixels": 659221,
+              "car_true_positive_pixels": 466504,
+              "car_to_road_pixels": 192717,
+              "noncar_gt_pixels": 298379,
+              "car_false_positive_pixels": 17703
+            },
+            "prior_encoder_only_z": {
+              "mIoU": 0.589381889156975,
+              "car_IoU": 0.6483429900446626,
+              "car_recall": 0.6740516458061864,
+              "car_to_road_fraction": 0.3259483541938136,
+              "car_precision": 0.9444407839503155,
+              "car_false_positive_rate": 0.08760670154400946,
+              "evaluated_pixels": 957600,
+              "car_gt_pixels": 659221,
+              "car_true_positive_pixels": 444349,
+              "car_to_road_pixels": 214872,
+              "noncar_gt_pixels": 298379,
+              "car_false_positive_pixels": 26140
+            }
+          }
+        }
+      },
+      "prior_fixed_roi_normal_confusion_identical": true,
+      "gate_diagnostics": {
+        "prefix": {
+          "mean_retention": 0.030866535265915214,
+          "inactive_patch_fraction": 0.0014159451442075865
+        },
+        "q1": {
+          "mean_retention": 0.7313460035243706,
+          "inactive_patch_fraction": 0.5402861557028067
+        },
+        "recovery": {
+          "mean_retention": 0.022092826891645427,
+          "inactive_patch_fraction": 0.0012738269654237815
+        }
+      }
+    },
+    "car_urban_day_rittenhouse": {
+      "gpu": 1,
+      "completed_inputs": 7269,
+      "frames": 1001,
+      "source_q1_us": [
+        255840000,
+        285880000
+      ],
+      "artifact_sha256": {
+        "frames.csv": "620ca45cfa868e0ffaee7621d2df633badf0b1b11f50b809c486f918fa0f6872",
+        "metrics.json": "d8654b865420b2d42a9381d36b5b4f991a82aaffed132324e312afda41263b20"
+      },
+      "backbone_sha256": "cbeb087fb145df58bafd6cbb4d0de08f4cbc10ce5dac53993fca0d07f449606c",
+      "h_head_sha256": "30e75715d9d66a8e0a7b8783154892219e67a0bcb411d4734987530757a6141d",
+      "prior_normal_per_frame_metrics_identical": true,
+      "scopes": {
+        "image": {
+          "all": {
+            "frames": 1001,
+            "evaluated_frames": 1001,
+            "metrics": {
+              "continuous": {
+                "mIoU": 0.3435686211843701,
+                "car_IoU": 0.48546338119377824,
+                "car_recall": 0.7248802587919195,
+                "car_to_road_fraction": 0.04069079741455122,
+                "car_precision": 0.5951143213961727,
+                "car_false_positive_rate": 0.020009491011742778,
+                "evaluated_pixels": 191021831,
+                "car_gt_pixels": 7448146,
+                "car_true_positive_pixels": 5399014,
+                "car_to_road_pixels": 303071,
+                "noncar_gt_pixels": 183573685,
+                "car_false_positive_pixels": 3673216
+              },
+              "local_activity_gate": {
+                "mIoU": 0.37911007530655,
+                "car_IoU": 0.5102887687260363,
+                "car_recall": 0.7264359479526852,
+                "car_to_road_fraction": 0.040427644678286384,
+                "car_precision": 0.631675682125202,
+                "car_false_positive_rate": 0.01718586190607875,
+                "evaluated_pixels": 191021831,
+                "car_gt_pixels": 7448146,
+                "car_true_positive_pixels": 5410601,
+                "car_to_road_pixels": 301111,
+                "noncar_gt_pixels": 183573685,
+                "car_false_positive_pixels": 3154872
+              }
+            }
+          },
+          "prefix": {
+            "frames": 126,
+            "evaluated_frames": 126,
+            "metrics": {
+              "continuous": {
+                "mIoU": 0.4853531795399396,
+                "car_IoU": 0.7411840300868043,
+                "car_recall": 0.9267157437071839,
+                "car_to_road_fraction": 0.022631591383917408,
+                "car_precision": 0.7873314919715063,
+                "car_false_positive_rate": 0.023099036938598418,
+                "evaluated_pixels": 24044706,
+                "car_gt_pixels": 2031364,
+                "car_true_positive_pixels": 1882497,
+                "car_to_road_pixels": 45973,
+                "noncar_gt_pixels": 22013342,
+                "car_false_positive_pixels": 508487
+              },
+              "local_activity_gate": {
+                "mIoU": 0.48533656362378363,
+                "car_IoU": 0.7412091808070314,
+                "car_recall": 0.9267836783560209,
+                "car_to_road_fraction": 0.022638975584877943,
+                "car_precision": 0.7873108393950875,
+                "car_false_positive_rate": 0.02310357963820305,
+                "evaluated_pixels": 24044706,
+                "car_gt_pixels": 2031364,
+                "car_true_positive_pixels": 1882635,
+                "car_to_road_pixels": 45988,
+                "noncar_gt_pixels": 22013342,
+                "car_false_positive_pixels": 508587
+              }
+            }
+          },
+          "q1": {
+            "frames": 751,
+            "evaluated_frames": 751,
+            "metrics": {
+              "continuous": {
+                "mIoU": 0.28786413363623,
+                "car_IoU": 0.39014131216474424,
+                "car_recall": 0.6322487795703761,
+                "car_to_road_fraction": 0.049753460950340576,
+                "car_precision": 0.5046636099723795,
+                "car_false_positive_rate": 0.021930148987994794,
+                "evaluated_pixels": 143314081,
+                "car_gt_pixels": 4891720,
+                "car_true_positive_pixels": 3092784,
+                "car_to_road_pixels": 243380,
+                "noncar_gt_pixels": 138422361,
+                "car_false_positive_pixels": 3035623
+              },
+              "local_activity_gate": {
+                "mIoU": 0.3297978277122709,
+                "car_IoU": 0.4188584753541351,
+                "car_recall": 0.6346299461130236,
+                "car_to_road_fraction": 0.04934971748178555,
+                "car_precision": 0.5519617250741906,
+                "car_false_positive_rate": 0.018204638194258223,
+                "evaluated_pixels": 143314081,
+                "car_gt_pixels": 4891720,
+                "car_true_positive_pixels": 3104432,
+                "car_to_road_pixels": 241405,
+                "noncar_gt_pixels": 138422361,
+                "car_false_positive_pixels": 2519929
+              }
+            }
+          },
+          "recovery": {
+            "frames": 124,
+            "evaluated_frames": 124,
+            "metrics": {
+              "continuous": {
+                "mIoU": 0.5279147042219355,
+                "car_IoU": 0.6477433931344854,
+                "car_recall": 0.8070151715416465,
+                "car_to_road_fraction": 0.026126438401560197,
+                "car_precision": 0.7664672716649874,
+                "car_false_positive_rate": 0.005579829736231967,
+                "evaluated_pixels": 23663044,
+                "car_gt_pixels": 525062,
+                "car_true_positive_pixels": 423733,
+                "car_to_road_pixels": 13718,
+                "noncar_gt_pixels": 23137982,
+                "car_false_positive_pixels": 129106
+              },
+              "local_activity_gate": {
+                "mIoU": 0.5303808728376439,
+                "car_IoU": 0.6501723931484853,
+                "car_recall": 0.8066361686810319,
+                "car_to_road_fraction": 0.026126438401560197,
+                "car_precision": 0.770215861354089,
+                "car_false_positive_rate": 0.005460977539009236,
+                "evaluated_pixels": 23663044,
+                "car_gt_pixels": 525062,
+                "car_true_positive_pixels": 423534,
+                "car_to_road_pixels": 13718,
+                "noncar_gt_pixels": 23137982,
+                "car_false_positive_pixels": 126356
+              }
+            }
+          }
+        }
+      },
+      "prior_full_image_normal_confusion_identical": true,
+      "q1_car_iou_decomposition_tp_first": {
+        "additional_true_positives": 0.001469344772895509,
+        "fewer_false_positives": 0.027247818416495373
+      },
+      "gate_diagnostics": {
+        "prefix": {
+          "mean_retention": 0.011627325923034242,
+          "inactive_patch_fraction": 0.0018308080339227758
+        },
+        "q1": {
+          "mean_retention": 0.7343863360360562,
+          "inactive_patch_fraction": 0.41846628657361734
+        },
+        "recovery": {
+          "mean_retention": 0.006020702896714811,
+          "inactive_patch_fraction": 0.002309384148365127
+        }
+      }
+    }
+  }
+}

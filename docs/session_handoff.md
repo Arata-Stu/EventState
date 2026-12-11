@@ -2,6 +2,10 @@
 
 最終更新: 2026-12-11
 
+2026-12-11、局所活動ゲートの保存成果物を受領し台帳§147・数値receiptに記録。両CSV/metricsのSHA、元plan、2,517入力の時計、混同行列の再計算を照合。通常更新は§126のh保持と全画面・既存UCity ROIの混同行列が一致。T32・M3ED共通train3／公開val2・seed0、近傍半径1・発火画素率1%が半更新。低活動の車IoUはUCity 26.059→28.748%、Rittenhouse 39.014→41.886%で主に偽陽性減。UCity固定車体ROIの開始後5–20秒は車再現率1.621→4.906%、車→道路98.379→95.094%で部分改善。回復のROI偽陽性75件は同じ。低活動40秒後～終了のROI偽陽性率は5.372→5.933%で増加した（固定画像領域・疑似ラベル）。再学習・追加推論なし。直下の指標未受領は完了ログ受領時点の履歴。
+
+2026-12-11、局所活動ゲート評価の親完了ログを受領し台帳§146・受領logへ保存。M3ED共通train3／公開val2・seed0の `E1_b12_skip_seq32` で通常更新／局所活動ゲートの再推論。CPU4件通過、UCity GPU0で7,829入力、Rittenhouse GPU1で7,269入力、親 `Completed: /home/iASL/Arata_repo/EventState/outputs/sequence_activity_gate_20261211/summary.json` を確認。精度と全体所要時間はログ未掲載で、こちらからの出力取得はSSH認証不可。次は親summaryと両 `metrics.json` を回収し、全画面Q1の車IoU、UCity固定ROIの経過秒別車再現率／車→道路、回復区間の非車上の車偽陽性を比較する。以下の実GPU未測定・未起動は実装時点の履歴。
+
 2026-12-11、TESPECの活動量依存減衰を参考に、既存T32最終残差 `E1_b12_skip_seq32` の通常推論と局所活動ゲートを同一入力・ViT・h用headで比較する処理を実装した。h/c候補を局所GEP発火画素率で混合し、既定は近傍半径1パッチ・更新候補の重みが半分になる発火画素率1%。M3ED UCity・Rittenhouseの既存区間を系列先頭から最大2 GPUで評価し、車再現率・車→道路・非車上の偽陽性を集計する。UCityは既存固定ROIも集計。サーバー同期後 `env/bin/python -m tools.eval_sequence_activity_gate --follow --gpus 0,1,2`、出力 `outputs/sequence_activity_gate_20261211/summary.json`。手順・入力と評価の制約は `docs/sequence_retention_review.md`。実GPU精度・所要時間は未測定で、学習・推論の起動は行っていない。
 
 2026-12-11、semantic_class_weight_20261210の全4条件・6読み出し／全6群と5差の計66値、親完了行を受領し台帳§144/受領JSONへ保存。M3ED共通train3/公開val2・seed0・E1 h蒸留/12層skip、T32 jointFT同元model/head。重み付きkeepは通常keep比全体+.280/Q1+.461ptだが同head reset推論でも+.398/+.569pt改善。履歴効果は通常+.147/+.120→重み+.029/+.012ptへ縮小し、記憶利用強化の証拠なし。4主評価の全体/Q1最高は通常CE reset38.204/27.203%、重みkeep37.932/26.940は−.272/−.263pt。重みreset37.890/26.810で通常reset比−.314/−.393pt、全6群で低い。keep-reset学習差の重みによる差の差+.594/+.854ptはkeep改善とreset悪化双方を含む。Q2/3では重みkeep絶対精度低下と履歴差増が共存。全30差は独立丸め最大.001ptを保存。親完了で全工程正常終了を支持するがraw予算/hash/CSV/ROI値は未受領。次は新学習よりclass CSV/CE寄与とRGB/BGR教師監査を回収。jointFTはCEのみでRGB直接なしだがStage1初期値の色順留保は継続。以下の新GPU未実測は実装当時の履歴。
