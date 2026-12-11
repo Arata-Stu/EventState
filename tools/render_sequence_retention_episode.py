@@ -74,7 +74,8 @@ def source_assets(plan, conditions=CONDITIONS):
 
 
 class InputProgress:
-    def __init__(self, scene, status_path=None, *, episode_phase="rendering native episode"):
+    def __init__(self, scene, status_path=None, *, episode_phase="rendering native episode",
+                 warmup_phase="warmup from sequence start"):
         self.scene, self.path = scene, status_path
         self.started = time.time()
         self.total = scene["warmup_frames_before_start"] + scene["frames"]
@@ -82,6 +83,7 @@ class InputProgress:
         self.observations = deque(maxlen=8)
         self.phase = None
         self.episode_phase = episode_phase
+        self.warmup_phase = warmup_phase
 
     def report(self, phase, *, force=False, **extra):
         now = time.time()
@@ -95,7 +97,7 @@ class InputProgress:
         value = dict(started_at=self.started, pid=os.getpid(), gpu=os.environ.get("CUDA_VISIBLE_DEVICES", ""),
                      phase=phase, completed_inputs=self.completed, total_inputs=self.total,
                      remaining_cache_bytes=0, **extra)
-        if phase == "warmup from sequence start":
+        if phase == self.warmup_phase:
             phase_completed = min(self.completed, self.scene["warmup_frames_before_start"])
             phase_total = self.scene["warmup_frames_before_start"]
         elif phase == self.episode_phase:
@@ -124,7 +126,7 @@ class InputProgress:
                 raise ValueError("Replay consumed more inputs than the selected prefix and scene")
             yield frame
             self.completed = max(self.completed, number)
-            phase = ("warmup from sequence start" if self.completed <= self.scene["warmup_frames_before_start"]
+            phase = (self.warmup_phase if self.completed <= self.scene["warmup_frames_before_start"]
                      else self.episode_phase)
             self.report(phase)
 

@@ -2,6 +2,8 @@
 
 最終更新: 2026-12-11
 
+2026-12-11、ユーザー依頼でM3ED UCityの前方車に対する `z` 単体／固定マスク／Flow追跡を実装。既存 `E1_b12_skip_seq32` エンコーダ＋専用z-headとGEPを使用し新規学習0。前回の1,516窓を1 GPUで推論し、低活動5–20秒の固定車体ROIと、開始40秒以降・回復区間の旧領域における非車上の車偽陽性を比較する。サーバー同期後 `env/bin/python -m tools.eval_ucity_mask_tracking --follow --gpus 0,1,2`、既定出力 `outputs/ucity_mask_tracking_20261211/`。実GPU推論と数値の確認は未実施。[実行・評価手順](ucity_mask_tracking.md)
+
 2026-12-11、局所活動ゲートの保存成果物を受領し台帳§147・数値receiptに記録。両CSV/metricsのSHA、元plan、2,517入力の時計、混同行列の再計算を照合。通常更新は§126のh保持と全画面・既存UCity ROIの混同行列が一致。T32・M3ED共通train3／公開val2・seed0、近傍半径1・発火画素率1%が半更新。低活動の車IoUはUCity 26.059→28.748%、Rittenhouse 39.014→41.886%で主に偽陽性減。UCity固定車体ROIの開始後5–20秒は車再現率1.621→4.906%、車→道路98.379→95.094%で部分改善。回復のROI偽陽性75件は同じ。低活動40秒後～終了のROI偽陽性率は5.372→5.933%で増加した（固定画像領域・疑似ラベル）。再学習・追加推論なし。直下の指標未受領は完了ログ受領時点の履歴。
 
 2026-12-11、局所活動ゲート評価の親完了ログを受領し台帳§146・受領logへ保存。M3ED共通train3／公開val2・seed0の `E1_b12_skip_seq32` で通常更新／局所活動ゲートの再推論。CPU4件通過、UCity GPU0で7,829入力、Rittenhouse GPU1で7,269入力、親 `Completed: /home/iASL/Arata_repo/EventState/outputs/sequence_activity_gate_20261211/summary.json` を確認。精度と全体所要時間はログ未掲載で、こちらからの出力取得はSSH認証不可。次は親summaryと両 `metrics.json` を回収し、全画面Q1の車IoU、UCity固定ROIの経過秒別車再現率／車→道路、回復区間の非車上の車偽陽性を比較する。以下の実GPU未測定・未起動は実装時点の履歴。
