@@ -6,11 +6,29 @@ import argparse
 import json
 from pathlib import Path
 import sys
+from time import monotonic
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from event_state.dense.protocol import (audit_pretraining, digest, load_protocol,
                                         load_statistics_provenance, sequences_for, sha256_file)
+from tools.progress_eta import format_eta
+
+
+def _with_extraction_progress(frames, total, label):
+    started = last_report = monotonic()
+    print(f"{label} | 入力 0/{total:,} | 残り時間を計測中", flush=True)
+    for completed, frame in enumerate(frames, 1):
+        yield frame
+        now = monotonic()
+        if now - last_report < 30 or completed == total:
+            continue
+        detail = "残り時間を計測中"
+        if completed >= 5:
+            eta = format_eta((total - completed) * (now - started) / completed)
+            detail = f"このシーケンスの残り {eta}"
+        print(f"{label} | 入力 {completed:,}/{total:,} | {detail}", flush=True)
+        last_report = now
 
 
 def main():
@@ -30,6 +48,7 @@ def main():
     p.add_argument("--device", default="cuda")
     p.add_argument("--four-level", action="store_true", help="Cache four consecutive stage outputs for DPT-style fusion")
     p.add_argument("--audit-only", action="store_true")
+    p.add_argument("--progress-eta", action="store_true", help="Report per-sequence feature extraction progress and finish time")
     a = p.parse_args()
     if not 0 <= a.low_activity_threshold <= 1:
         raise ValueError("Activity threshold must be in [0,1]")
@@ -102,7 +121,7 @@ def main():
     (a.output_dir / "run_identity.json").write_text(json.dumps(identity, indent=2) + "\n")
     records, skipped, source_identity = [], [], {}
     with torch.inference_mode():
-        for sequence in sequences:
+        for position, sequence in enumerate(sequences, 1):
             requested = {r["timestamp"]: r for r in index["records"] if r["sequence"] == sequence}
             if not requested or len(requested) != sum(r["sequence"] == sequence for r in index["records"]):
                 raise ValueError("Empty or duplicate target sequence timeline")
@@ -115,6 +134,15 @@ def main():
                 frames = prepared_frames(a.event_cache_dir, sequence, cfg, protocol["dataset"])
                 source_path = a.event_cache_dir / sequence / "metadata.json"
                 source_identity[sequence] = dict(metadata_sha256=sha256_file(source_path), path=str(source_path.resolve()))
+            if a.progress_eta:
+                if raw is not None:
+                    total = len(raw.paths)
+                else:
+                    # Match the prepared source's native frame count, including unlabeled intervals.
+                    source_meta = json.loads(source_path.read_text())
+                    total = int(source_meta["frame_count"]) - (1 if protocol["dataset"] == "m3ed" else 0)
+                label = f"特徴抽出 {index['role']} {position}/{len(sequences)} {sequence}"
+                frames = _with_extraction_progress(frames, total, label)
             from event_state.dense.temporal import LowActivityClock
             clock = LowActivityClock()
             state, first_previous = None, None
@@ -173,7 +201,10 @@ def main():
                     skipped.append({**target, "reason": "first frame has no causal event interval"})
                 else:
                     raise ValueError(f"No exact event timestamp for target {sequence}:{stamp}; do not use future features")
-            print(f"{sequence}: features complete", flush=True)
+            progress = f"{sequence}: features complete"
+            if a.progress_eta:
+                progress = f"{label} | 入力 {total:,}/{total:,} | {progress}"
+            print(progress, flush=True)
     result = {**identity, "protocol": protocol, "records": records, "skipped": skipped,
               "source_identity": source_identity, "target_source_identity": index["source_identity"]}
     (a.output_dir / "metadata.json").write_text(json.dumps(result, indent=2) + "\n")

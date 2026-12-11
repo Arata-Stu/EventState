@@ -5,6 +5,30 @@ Common Depth、ConvLSTMの混合ランナー、F³の並列ランナーは同じ
 既存runの完了済みhead・評価を再利用する。Depth headのbatch、loss、seed、epoch数、split、best選択基準は変更しない。
 条件名の旧型DDP・新型DDPはStage 1重みの学習方式を表し、今回のDepth headをDDPで学習する意味ではない。
 
+## LSTM残差スキップのDepth比較
+
+`--skip-placement-depth` は、LSTMの配置を揃えたスキップあり／なしの比較をDSEC・M3EDで行う。各データセットでスキップありのDepth headを2本、合計4本学習し、完了済みのスキップなしのDepth headと評価を照合して再利用する。
+
+| 配置 | 既存のスキップなし対照 | 新規の残差スキップあり |
+| --- | --- | --- |
+| 12層後 | `E1` E1 Encoder＋LSTM（h蒸留）・12層後 | `E1_b12_skip` E1 Encoder＋LSTM（h蒸留）・12層後スキップ |
+| 3・6・9・12層後 | `E1_b3_6_9_12` E1 Encoder＋LSTM（h蒸留）・4段配置 | `E1_b3_6_9_12_skip` E1 Encoder＋LSTM（h蒸留）・4段スキップ |
+
+seed 0で99,999更新まで学習済みのStage 1を凍結し、3・6・9・12層位置の特徴を使う。Depth headは既存対照と同じVKITTI初期化のDPTを50 epoch、batch 4で学習する。既存のtarget indexを使い、DSECはtrain 37系列・公開val 4系列、M3EDはtrain 3系列・公開val 2系列。評価は全体と共通イベント活動Q1〜Q5の画素単位MAE・フレーム平均MAEと、DSEC公開valの視差MAE。比較では対照側と時刻・正解・有効画素・活動群が一致することを確認し、スキップありから対応する対照を引いた誤差差分を出す。負の差分が改善を表す。
+
+サーバーへコードを同期後、`sig-gpu5` のbashで実行する。preflightで対象入力、実行計画、scratch容量を確認する。過去に同じtarget件数で見積もったscratch予約はDSECとM3EDの同時実行で合計約218.8 GiB。GPU 0・1・2は候補で、Depth全体の共有枠は同時2本。別のDepthランナーが共有枠の管理外で1本動いている場合は、`--gpus` に空きGPUを1枚だけ指定する。
+
+```bash
+cd /home/iASL/Arata_repo/EventState
+args=(--skip-placement-depth --gpus 0,1,2 --scratch "/var/tmp/$USER/eventstate-skip-depth")
+env/bin/python -u tools/run_common_depth.py "${args[@]}" --preflight &&
+  env/bin/python -u tools/run_common_depth.py "${args[@]}" --follow
+```
+
+ログは `outputs/stage2_skip_placement_depth_20261211.log` に保存される。`--follow` の表示をCtrl+Cで閉じた後も処理は続く。集計先は `outputs/stage2_skip_placement_depth_20261211/summary.json`。特徴キャッシュのETAは処理中の系列、学習のETAは完了epochの実測に基づく。いずれも現在工程の残り時間と日本時間の終了見込みを表示し、後工程の時間は別にかかる。
+
+台帳§79では、2本並列で動かしたDSECの同じ学習設定のheadが約12時間47分だった。各epochのvalと重み保存を含み、特徴抽出と最終採点は別。DSEC・M3EDを1本ずつ組ませる2組でDSECのheadが順に進み、過去と同程度の速度なら、DSEC 2本のhead部分は合計約25時間35分が目安。今回のM3ED、特徴抽出、最終採点を含む全工程の時間は未計測。実装時点ではSSH認証が通らず、サーバーでのpreflight・学習は未実施。
+
 ## 4段配置のDepth評価
 
 `--four-stage-placement` は `E1_b3_6_9_12` E1 Encoder＋LSTM（h蒸留、3・6・9・12層後）について、DSEC・M3ED各1本のDepth headを学習・評価する。両方ともseed 0、既存の99,999更新のStage 1を凍結し、VKITTI初期化のDPTを50 epoch、batch 4で学習する。対照のE1 Encoder＋LSTM（h蒸留、12層後）もDPTが同じ4位置の特徴を読む。4段配置では4位置すべてがLSTM通過後、対照では最後の位置がLSTM通過後である。

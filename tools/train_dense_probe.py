@@ -6,8 +6,17 @@ import argparse
 import json
 from pathlib import Path
 import sys
+from time import monotonic
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from tools.progress_eta import format_eta
+
+
+def _head_eta(scope, finish, now):
+    if finish is None or finish <= now:
+        return f"{scope}の残り時間を計測中"
+    return f"{scope}の残り {format_eta(finish - now)}"
 
 
 def main():
@@ -26,6 +35,7 @@ def main():
     p.add_argument("--device", default="cuda")
     p.add_argument("--dav2-weights", type=Path, help="Initialize the metric DPT head from the VKITTI Small checkpoint")
     p.add_argument("--resume", action="store_true")
+    p.add_argument("--progress-eta", action="store_true", help="Report progress and finish time for training epochs including validation")
     a = p.parse_args()
     if a.epochs <= 0 or a.batch_size <= 0 or a.width <= 0 or a.learning_rate <= 0:
         raise ValueError("Training hyperparameters must be positive")
@@ -117,10 +127,22 @@ def main():
         print(f"Resuming after epoch {start}/{a.epochs}: {a.output_dir}", flush=True)
     else:
         (a.output_dir / "config.json").write_text(json.dumps(settings, indent=2) + "\n")
+    if a.progress_eta and start < a.epochs:
+        scope = "ヘッド学習・検証・保存" if val is not None else "ヘッド学習・保存"
+        total_batches = len(loader)
+        started = last_report = monotonic()
+        finish = None
+        print(f"epoch {start}/{a.epochs} 完了 | {_head_eta(scope, finish, started)}", flush=True)
     for epoch in range(start, a.epochs):
         model.train()
         loss_sum, batches = 0.0, 0
-        for batch in loader:
+        for batch_index, batch in enumerate(loader):
+            if a.progress_eta:
+                now = monotonic()
+                if now - last_report >= 30:
+                    print(f"epoch {epoch + 1}/{a.epochs} 学習バッチ {batch_index:,}/{total_batches:,}"
+                          f" | {_head_eta(scope, finish, now)}", flush=True)
+                    last_report = now
             x, y, valid = (batch[key].to(device) for key in ("feature", "target", "valid"))
             if not valid.any():
                 continue
@@ -140,6 +162,10 @@ def main():
             batches += 1
         if not batches:
             raise ValueError("No valid training depth pixels")
+        if a.progress_eta:
+            phase = "検証・保存中" if val is not None else "保存中"
+            print(f"epoch {epoch + 1}/{a.epochs} {phase} | {_head_eta(scope, finish, monotonic())}",
+                  flush=True)
         result = evaluate(model, val, device, include_frames=False) if val is not None else None
         payload = dict(model=model.state_dict(), config=settings, epoch=epoch + 1,
                        optimizer=optimizer.state_dict(), validation=result,
@@ -155,7 +181,15 @@ def main():
         with (a.output_dir / "train.jsonl").open("a") as stream:
             stream.write(json.dumps(dict(epoch=epoch + 1, loss=loss_sum / batches,
                                          validation=result)) + "\n")
-        print(f"epoch {epoch + 1}/{a.epochs}: loss={loss_sum / batches:.6f}", flush=True)
+        progress = f"epoch {epoch + 1}/{a.epochs}: loss={loss_sum / batches:.6f}"
+        if a.progress_eta:
+            now = last_report = monotonic()
+            completed = epoch + 1 - start
+            remaining = a.epochs - epoch - 1
+            finish = now + remaining * (now - started) / completed
+            eta = _head_eta(scope, finish, now) if remaining else f"{scope}完了"
+            progress += f" | {eta}"
+        print(progress, flush=True)
     (a.output_dir / "_SUCCESS").write_text("complete\n")
 
 

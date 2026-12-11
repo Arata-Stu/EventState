@@ -2,6 +2,12 @@
 
 最終更新: 2026-12-11
 
+2026-12-11、LSTM残差スキップのDepth比較を追加。[実行手順](common_depth_parallel.md#lstm残差スキップのdepth比較)。DSEC・M3EDでseed 0の99,999更新済みStage 1を凍結し、`E1_b12_skip` E1 Encoder＋LSTM（h蒸留）・12層後スキップと `E1_b3_6_9_12_skip` E1 Encoder＋LSTM（h蒸留）・4段スキップのDepth headを各データセット2本、計4本学習する。同じ配置の完了済みスキップなし対照と、全体・活動Q1〜Q5のDepth誤差およびDSEC公開valの視差誤差を比較する。共有枠はDepth全体で最大2本。出力 `outputs/stage2_skip_placement_depth_20261211/summary.json`、同名runのログは `outputs/stage2_skip_placement_depth_20261211.log`。SSH認証が通らなかったため、サーバーでのpreflightと起動は未実施。
+
+2026-12-11、UCityの固定マスク／Flow成果物を受領し台帳§149・数値receiptへ保存。CSV/metricsのSHAと1,516窓の時計、§126のz基準を照合。低活動開始時にzは前方車ROI内の参照車2,586画素中2,585画素を認識したが、固定側保存マスクは画面右端でROI重なり0。Flow側の開始時座標は未保存。5–20秒の同ROI車再現率z/固定/Flowは4.181/5.146/5.604%、40–50.64秒の偽陽性26,140/27,400/26,140、回復は全27。Flow適用489窓。自動選択の結果を対象前方車の保持・退出効果へ帰属できない。次の診断候補は、低活動直前の同じz前方車マスクを両枝に明示して比較すること。追加推論なし。直下の指標未受領は完了ログ受領時点の履歴。
+
+2026-12-11、UCityの `z` 単体／固定マスク／Flow追跡の正常終了ログを受領し台帳§148と完了receiptに記録。M3ED公開valの既知1区間、seed0で学習済み `E1_b12_skip_seq32` の既存z-Headを利用。CPU10件通過、GPU0で先行時計6,313窓と推論1,516窓を処理し、親summary保存まで完了。出力 `/home/iASL/Arata_repo/EventState/outputs/ucity_mask_tracking_20261211/summary.json`。数値はログ未掲載で、こちらからの取得はSSH認証不可。次は保存済みsummaryから初期マスク・低活動の再現率・回復時の旧位置の偽陽性・Flow判断数を回収する。以下の実GPU未実施は実装時点の履歴。
+
 2026-12-11、ユーザー依頼でM3ED UCityの前方車に対する `z` 単体／固定マスク／Flow追跡を実装。既存 `E1_b12_skip_seq32` エンコーダ＋専用z-headとGEPを使用し新規学習0。前回の1,516窓を1 GPUで推論し、低活動5–20秒の固定車体ROIと、開始40秒以降・回復区間の旧領域における非車上の車偽陽性を比較する。サーバー同期後 `env/bin/python -m tools.eval_ucity_mask_tracking --follow --gpus 0,1,2`、既定出力 `outputs/ucity_mask_tracking_20261211/`。実GPU推論と数値の確認は未実施。[実行・評価手順](ucity_mask_tracking.md)
 
 2026-12-11、局所活動ゲートの保存成果物を受領し台帳§147・数値receiptに記録。両CSV/metricsのSHA、元plan、2,517入力の時計、混同行列の再計算を照合。通常更新は§126のh保持と全画面・既存UCity ROIの混同行列が一致。T32・M3ED共通train3／公開val2・seed0、近傍半径1・発火画素率1%が半更新。低活動の車IoUはUCity 26.059→28.748%、Rittenhouse 39.014→41.886%で主に偽陽性減。UCity固定車体ROIの開始後5–20秒は車再現率1.621→4.906%、車→道路98.379→95.094%で部分改善。回復のROI偽陽性75件は同じ。低活動40秒後～終了のROI偽陽性率は5.372→5.933%で増加した（固定画像領域・疑似ラベル）。再学習・追加推論なし。直下の指標未受領は完了ログ受領時点の履歴。

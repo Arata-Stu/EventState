@@ -17,6 +17,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 COMMON_OUTPUT = Path('outputs/stage2_common_depth_vkitti_20261110')
 PLACEMENT_OUTPUT = Path('outputs/stage2_placement_depth_20261126')
+SKIP_DEPTH_OUTPUT = Path('outputs/stage2_skip_placement_depth_20261211')
 CONDITIONS = [
     ('E0', 'E0 Encoder（z蒸留）', 'stage1_joined_baseline_full_20261107', 'E0_w1', 99999),
     ('E1', 'E1 Encoder＋LSTM（h蒸留）', 'stage1_joined_baseline_full_20261107', 'E1_w1', 99999),
@@ -134,6 +135,10 @@ def verify_decoder(weights):
 
 
 def _conditions(a):
+    if getattr(a, 'skip_placement_depth', False):
+        from tools.placement_conditions import FINAL_SKIP_SUITE, placement_label
+        return [(key, f'{key} {placement_label(key)}', 'stage1_final_skip_full_20261128',
+                 key + '_w1', 99999) for key in FINAL_SKIP_SUITE]
     if getattr(a, 'four_stage_placement', False):
         from event_state.evaluation.placement_features import FOUR_STAGE, CONDITIONS as placement_labels
         return [(FOUR_STAGE, placement_labels[FOUR_STAGE], 'stage1_placement_full_20261118',
@@ -187,7 +192,7 @@ def checked_report(path, *, dataset, head, backbone, disparity=False):
     return payload
 
 
-def build_jobs(a, indexes, activity_indexes):
+def build_jobs(a, indexes, activity_indexes, *, skip_controls=None):
     """Describe each condition without creating files or starting GPU work."""
     activity_only = bool(getattr(a, 'activity_only', False))
     datasets = tuple(ds for ds in ('dsec', 'm3ed') if not activity_only or ds in activity_indexes)
@@ -235,6 +240,11 @@ def build_jobs(a, indexes, activity_indexes):
                 need_main=need_main, need_activity=need_activity,
                 need_disparity=ds=='dsec' and not activity_only and not score_ok,
                 invalid_reports=invalid_reports))
+            if skip_controls is not None:
+                jobs[-1]['skip_control'] = skip_controls[name]
+    if skip_controls is not None:
+        order = {condition[0]: i for i, condition in enumerate(_conditions(a))}
+        jobs.sort(key=lambda job: (order[job['name'].split('_', 1)[1]], job['dataset']))
     return jobs
 
 
@@ -252,6 +262,7 @@ def run_condition(a, job, status_callback=None):
     report, activity_report = Path(job['report']), Path(job['activity_report'])
     remaining = job['remaining_cache_bytes']
     cache = None
+    progress = ['--progress-eta'] if 'skip_control' in job else []
 
     def phase(value):
         status = dict(name=name, condition=label, phase=value, remaining_cache_bytes=remaining,
@@ -275,7 +286,7 @@ def run_condition(a, job, status_callback=None):
                 phase('extracting '+role+' features')
                 run('cache_dense_features.py', '--four-level', '--checkpoint', ckpt,
                     '--target-index', Path(job['indexes'][role]), '--statistics-provenance', Path(job['statistics']),
-                    '--event-cache-dir', Path(job['events']), '--output-dir', cache/role)
+                    '--event-cache-dir', Path(job['events']), '--output-dir', cache/role, *progress)
                 # Space now exists on disk. Release only this fully extracted
                 # role's *unallocated* reservation, not a partially written one.
                 remaining -= job['role_bytes'][role]
@@ -288,7 +299,7 @@ def run_condition(a, job, status_callback=None):
                           'training a fresh head with the original budget', flush=True)
                 phase('training frozen-backbone DPT head')
                 run('train_dense_probe.py', '--feature', 'stages', '--train-cache', cache/'train',
-                    '--val-cache', cache/'val', '--output-dir', head, '--dav2-weights', a.weights)
+                    '--val-cache', cache/'val', '--output-dir', head, '--dav2-weights', a.weights, *progress)
             if job['need_main']:
                 phase('evaluating depth')
                 run('evaluate_dense_probe.py', '--checkpoint', head/'best.pt', '--cache', cache/'val',
@@ -334,6 +345,9 @@ def run_condition(a, job, status_callback=None):
     if getattr(a, 'four_stage_placement', False):
         from tools.placement_depth_comparison import attach_comparison
         result = attach_comparison(job, result)
+    if 'skip_control' in job:
+        from tools.skip_depth_comparison import attach_skip_comparison
+        result = attach_skip_comparison(job, result)
     phase('completed')
     return result
 
@@ -365,6 +379,37 @@ def _placement_index(source, destination, preflight):
     return destination
 
 
+def _skip_controls(a, activity_indexes, weights_hash):
+    from event_state.evaluation.placement_features import CONDITIONS as placement_labels, FOUR_STAGE, checkpoint_paths
+    from tools.placement_conditions import SKIP_CONTROLS
+    from tools.skip_depth_comparison import load_control
+
+    common, placement = ROOT / COMMON_OUTPUT, ROOT / PLACEMENT_OUTPUT
+    if set(activity_indexes) != {'dsec', 'm3ed'}:
+        raise ValueError('The matched skip comparison requires both original activity manifests')
+    for root in (common, placement):
+        if Path(read(root/'run.json')['data']).resolve() != a.data.resolve():
+            raise ValueError(f'Depth control run uses a different data root: {root}')
+
+    controls = {}
+    target_hashes = {}
+    for ds in ('dsec', 'm3ed'):
+        for role in ('train', 'val'):
+            name = f'{ds}_{role}.json'
+            target_bytes = (common/'targets'/name).read_bytes()
+            if target_bytes != (placement/'targets'/name).read_bytes():
+                raise ValueError(f'The two original Depth runs use different target indexes: {name}')
+            target_hashes[name] = hashlib.sha256(target_bytes).hexdigest()
+        for condition, *_ in _conditions(a):
+            control = SKIP_CONTROLS[condition]
+            path = checkpoint_paths(ds, ROOT)[control]
+            baseline_root = placement if control == FOUR_STAGE else common
+            label = placement_labels[control] if control == FOUR_STAGE else CONDITIONS[1][1]
+            controls[f'{ds}_{condition}'] = load_control(dataset=ds, condition=control, baseline_root=baseline_root,
+                checkpoint=path, weights_sha256=weights_hash, activity_index=activity_indexes[ds], label=label)
+    return controls, target_hashes
+
+
 def _prepare(a):
     from event_state.dense.protocol import sha256_file
     preflight = bool(getattr(a, 'preflight', False))
@@ -372,11 +417,28 @@ def _prepare(a):
     activity_indexes = _activity_indexes(a)
     out, data = a.output, a.data
     placement = getattr(a, 'four_stage_placement', False)
+    skip = getattr(a, 'skip_placement_depth', False)
+    reference = ROOT / COMMON_OUTPUT
+    skip_controls = None
+    weights_hash = sha256_file(a.weights) if not activity_only else None
+    if skip:
+        skip_controls, target_hashes = _skip_controls(a, activity_indexes, weights_hash)
+        if not preflight:
+            from event_state.training import load_checkpoint_config_metadata
+            from event_state.dense.protocol import load_statistics_provenance
+            from tools.run_placement_semantic import validate_config
+            for ds in ('dsec', 'm3ed'):
+                for condition in _conditions(a):
+                    metadata = load_checkpoint_config_metadata(checkpoint(ds, condition))
+                    if metadata.global_step != condition[4]:
+                        raise ValueError(f'Expected final 99,999-update skip checkpoint: {ds}/{condition[0]}')
+                    validate_config(metadata.config, ds, condition[0])
+                    load_statistics_provenance(ROOT/'outputs/stage1_common_20261105/statistics'/f'{ds}_common.json',
+                                               metadata.config)
     if placement:
         from tools.placement_depth_comparison import baseline_record
-        reference = ROOT / COMMON_OUTPUT
         control = read(reference / 'run.json')
-        if sha256_file(a.weights) != control['weights']:
+        if weights_hash != control['weights']:
             raise ValueError('DPT initializer differs from the completed common Depth run')
         for ds in ('dsec', 'm3ed'):
             if activity_indexes[ds].identity['manifest_sha256'] != baseline_record(ds)['manifest_sha256']:
@@ -392,7 +454,10 @@ def _prepare(a):
                 load_statistics_provenance(ROOT/'outputs/stage1_common_20261105/statistics'/f'{ds}_common.json',
                                            metadata.config)
     if not activity_only:
-        identity = dict(weights=sha256_file(a.weights), data=str(data.resolve()), conditions={})
+        identity = dict(weights=weights_hash, data=str(data.resolve()), conditions={})
+        if skip_controls is not None:
+            identity['skip_controls'] = skip_controls
+            identity['target_index_sha256'] = target_hashes
         for ds in ('dsec', 'm3ed'):
             for condition in _conditions(a):
                 identity['conditions'][ds+'_'+condition[0]] = sha256_file(checkpoint(ds, condition))
@@ -413,22 +478,24 @@ def _prepare(a):
     datasets = tuple(ds for ds in ('dsec', 'm3ed') if not activity_only or ds in activity_indexes)
     for ds in datasets:
         for role in (('val',) if activity_only else ('train', 'val')):
-            target = data/'DSEC/train_disparity'
-            if ds == 'm3ed':
-                target = a.m3ed_val_targets if role == 'val' else a.m3ed_targets
             path = out/'targets'/f'{ds}_{role}.json'
-            if placement:
+            if placement or skip:
                 indexes[ds, role] = _placement_index(reference/'targets'/path.name, path, preflight)
+                if skip and sha256_file(indexes[ds, role]) != target_hashes[path.name]:
+                    raise ValueError(f'Depth target index changed during preflight: {path.name}')
                 continue
             if not path.exists():
                 if preflight:
                     raise FileNotFoundError(f'{path}: target index required for read-only --preflight; '
                                             'prepare it with the normal runner first')
+                target = data/'DSEC/train_disparity'
+                if ds == 'm3ed':
+                    target = a.m3ed_val_targets if role == 'val' else a.m3ed_targets
                 run('prepare_dense_targets.py', '--protocol', ds+'_f3', '--role', role,
                     '--task', 'depth', '--target-root', target, '--output', path,
                     *(['--calibration-root', data/'DSEC/train_calibration'] if ds=='dsec' else []))
             indexes[ds, role] = path
-    return build_jobs(a, indexes, activity_indexes), export_args
+    return build_jobs(a, indexes, activity_indexes, skip_controls=skip_controls), export_args
 
 
 def _preflight(a, jobs):
@@ -509,6 +576,7 @@ def pipeline(a, lock_fd=None):
     summary = read(summary_path) if activity_only and summary_path.exists() else {}
     if getattr(a, 'gpus', None):
         from tools.common_depth_parallel import parse_gpus, run_parallel
+        from tools.placement_gpu import idle_placement_gpus
         from tools.run_temporal_downstream import idle_gpus
         if lock_fd is None:
             raise ValueError('Parallel workers require the parent run.lock')
@@ -518,7 +586,8 @@ def pipeline(a, lock_fd=None):
         save(plan_path, dict(arguments=values, jobs=jobs))
         results = run_parallel(jobs, parse_gpus(a.gpus), scratch=a.scratch, state_dir=state_dir,
             worker_command=_worker_command(a, plan_path, lock_fd), lock_fd=lock_fd,
-            idle_devices=idle_gpus if getattr(a, 'four_stage_placement', False) else None)
+            idle_devices=(idle_placement_gpus if getattr(a, 'skip_placement_depth', False)
+                          else idle_gpus if getattr(a, 'four_stage_placement', False) else None))
         for job in jobs:
             summary[job['name']] = results[job['name']]
         save(summary_path, summary)
@@ -532,6 +601,8 @@ def pipeline(a, lock_fd=None):
             # Preserve the original serial DSEC -> submission -> M3ED order.
             if job['dataset'] == 'dsec' and (i+1 == len(jobs) or jobs[i+1]['dataset'] != 'dsec'):
                 _export(a, summary, export_args)
+    if getattr(a, 'skip_placement_depth', False):
+        (a.output/'_SUCCESS').write_text('All four matched skip Depth evaluations completed.\n')
     print(f'Completed: {summary_path}', flush=True)
 
 
@@ -616,11 +687,14 @@ def main():
     conditions.add_argument('--baselines-only', action='store_true')
     conditions.add_argument('--four-stage-placement', action='store_true',
                             help='Evaluate only E1_b3_6_9_12 on DSEC and M3ED public val with activity quintiles')
+    conditions.add_argument('--skip-placement-depth', action='store_true',
+                            help='Compare final-only and four-stage residuals with their completed no-skip Depth controls')
     p.add_argument('--dsec-activity-manifest', type=Path, help='Shared train-fitted DSEC event-rate quintiles')
     p.add_argument('--m3ed-activity-manifest', type=Path, help='Shared train-fitted M3ED event-rate quintiles')
     p.add_argument('--activity-only', action='store_true', help='Score completed heads; never train or export')
     p.add_argument('--gpus', help='Up to three candidate GPU IDs, e.g. 0,1,2. At most two concurrent Depth workers.')
     p.add_argument('--preflight', action='store_true', help='Read-only input checks and job plan; no model loading or inference')
+    p.add_argument('--follow', action='store_true', help='Start detached and follow the saved training log')
     p.add_argument('--worker-plan', type=Path, help=argparse.SUPPRESS)
     p.add_argument('--worker-name', help=argparse.SUPPRESS)
     p.add_argument('--worker-status', type=Path, help=argparse.SUPPRESS)
@@ -630,11 +704,20 @@ def main():
     if a.worker_plan is not None:
         _worker(a)
         return
-    a.output = a.output or (PLACEMENT_OUTPUT if a.four_stage_placement else COMMON_OUTPUT)
-    if a.four_stage_placement:
+    default_output = SKIP_DEPTH_OUTPUT if a.skip_placement_depth else PLACEMENT_OUTPUT if a.four_stage_placement else COMMON_OUTPUT
+    a.output = a.output or default_output
+    if a.skip_placement_depth and a.activity_only:
+        p.error('--skip-placement-depth requires the full matched comparison')
+    if a.skip_placement_depth:
+        output = a.output.resolve()
+        for relative in (COMMON_OUTPUT, PLACEMENT_OUTPUT):
+            root = (ROOT / relative).resolve()
+            if output.is_relative_to(root) or root.is_relative_to(output):
+                p.error('Choose an output separate from both completed Depth control runs')
+    if a.four_stage_placement or a.skip_placement_depth:
         os.environ['CUDA_DEVICE_ORDER'] = 'PCI_BUS_ID'
         if a.output.resolve() == (ROOT / COMMON_OUTPUT).resolve():
-            p.error('Choose a separate output for the four-stage placement')
+            p.error('Choose a separate output for the placement comparison')
         a.local_only = True
         a.gpus = a.gpus if a.gpus is not None else os.environ.get('CUDA_VISIBLE_DEVICES', '0,1,2')
         manifests = ROOT / 'outputs/semantic_depth_activity_20261110/manifests'
@@ -649,6 +732,14 @@ def main():
     a.m3ed_val_targets = a.m3ed_val_targets or a.m3ed_targets or a.data/'m3ed_cache/f3_val_addition_20261027_183108/targets'
     a.m3ed_targets = a.m3ed_targets or a.data/'m3ed_cache/m3ed_downstream'
     a.scratch = a.scratch or a.data/'downstream_scratch'
+    if a.follow:
+        if a.preflight:
+            p.error('Use either --follow or --preflight')
+        from tools.b3_skip_progress import launch_and_follow
+        rest = [arg for arg in sys.argv[1:] if not (arg.startswith('--fol') and '--follow'.startswith(arg))]
+        output = a.output.resolve()
+        return launch_and_follow([sys.executable, '-u', str(Path(__file__).resolve()), *rest],
+                                 output.with_name(output.name + '.log'))
     lock_path = a.output/'run.lock'
     if a.preflight and not lock_path.exists():
         active = find_active_run_processes(a.output)
@@ -674,4 +765,4 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    sys.exit(main())

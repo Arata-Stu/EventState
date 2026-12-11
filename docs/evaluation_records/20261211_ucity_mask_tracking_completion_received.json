@@ -1,0 +1,32 @@
+{
+  "received_date_jst": "2026-12-11",
+  "evidence": "server terminal log pasted by the user",
+  "command": "env/bin/python -m tools.eval_ucity_mask_tracking --follow --gpus 0,1,2",
+  "launcher_pid": 3928187,
+  "server_root": "/home/iASL/Arata_repo/EventState/outputs/ucity_mask_tracking_20261211",
+  "server_log": "/home/iASL/Arata_repo/EventState/outputs/ucity_mask_tracking_20261211.log",
+  "cpu_tests": {"passed": 10, "seconds": 0.65},
+  "gpu": 0,
+  "condition": "E1_b12_skip_seq32",
+  "policies": ["z", "z_fixed_mask", "z_flow_mask"],
+  "dataset": "M3ED",
+  "sequence": "car_urban_day_ucity_small_loop",
+  "checkpoint_seed": 0,
+  "split_basis": "archived common train3 / public val2 source study; one selected UCity episode",
+  "source_plan": "outputs/sequence_retention_review_20261209/plan.json",
+  "native_inputs_reported_completed": 7829,
+  "input_clock_only_before_display": 6313,
+  "displayed_inputs_evaluated": 1516,
+  "display_source_interval_us": [252560000, 313200000],
+  "low_activity_interval_us": [257560000, 308200000],
+  "observed_evaluation_lines": [
+    "comparing UCity masks | 入力 6,314/7,829 | 残り時間を計測中",
+    "comparing UCity masks | 入力 7,021/7,829 | 現在工程の残り約0.01時間、12/11 23:02 JST目安（同工程の実測、後工程は別）",
+    "completed | 入力 7,829/7,829 | 残り時間を計測中"
+  ],
+  "observed_parent_completion_line": "Completed: /home/iASL/Arata_repo/EventState/outputs/ucity_mask_tracking_20261211/summary.json",
+  "review_scope": "CPU tests, worker and parent completion by log; source and output checks follow from the launcher path to its completion line",
+  "local_retrieval": "SSH authentication rejected (publickey,password)",
+  "metrics_received": false,
+  "measured_total_runtime_received": false
+}
