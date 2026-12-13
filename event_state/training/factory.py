@@ -45,6 +45,44 @@ def seed_everything(seed: int) -> None:
         torch.cuda.manual_seed_all(seed)
 
 
+def _validate_selective_memory(config: Any) -> None:
+    model = _value(config, "model")
+    dataset = _value(config, "dataset")
+    loss = _value(config, "loss")
+    enabled = _value(_value(model, "selective_memory"), "enabled", False)
+    gates = _value(loss, "memory")
+    if type(enabled) is not bool or enabled != (gates is not None):
+        raise ValueError("Use experiment=selective_memory to enable both model and memory loss")
+    if not enabled:
+        return
+    temporal_type = _value(_value(model, "temporal"), "type")
+    if temporal_type not in {"identity", "lstm", "patchwise_lstm", "four_stage_lstm"}:
+        raise ValueError("Selective memory requires an identity or patchwise LSTM backbone")
+    if (not _value(_value(loss, "h_distill"), "enabled")
+            or _value(_value(loss, "z_objective"), "type") != "none"
+            or _value(loss, "kind", "dense") != "dense" or _value(dataset, "activity_mask", False)):
+        raise ValueError("Selective memory requires dense y distillation via h_distill only")
+    if _value(_value(config, "teacher"), "type") != "dinov3_vits16":
+        raise ValueError("Selective memory requires the DINOv3 image teacher")
+    if int(_value(dataset, "sequence_length")) < 2:
+        raise ValueError("Selective memory gate supervision requires at least two windows per clip")
+    representation = _value(dataset, "representation")
+    mean = _value(representation, "normalize_mean")
+    std = _value(representation, "normalize_std")
+    if (_value(representation, "type") != "gep_rgb"
+            or mean is None or std is None or len(mean) != 3 or len(std) != 3
+            or any(not math.isfinite(float(x)) for x in (*mean, *std))
+            or any(float(x) <= 0 for x in std)):
+        raise ValueError("Selective memory requires gep_rgb with finite mean and positive std")
+    for key, low, high in (
+        ("read_weight", 0, math.inf), ("write_weight", 0, math.inf),
+        ("margin", 0, 2), ("min_cosine", -1, 1), ("stability", -1, 1),
+    ):
+        value = _value(gates, key)
+        if type(value) not in (float, int) or not math.isfinite(value) or not low <= value <= high:
+            raise ValueError(f"loss.memory.{key} must be finite and in [{low}, {high}]")
+
+
 def validate_config(config: Any) -> None:
     dataset = _value(config, "dataset")
     model = _value(config, "model")
@@ -58,6 +96,7 @@ def validate_config(config: Any) -> None:
     projector = _value(model, "projector")
 
     representation_type = str(_value(representation, "type", "gep_rgb"))
+    _validate_selective_memory(config)
     loss_kind = str(_value(loss, "kind", "dense"))
     if loss_kind not in {"dense", "scale_event", "cosine_relation"}:
         raise ValueError("loss.kind must be dense, scale_event or cosine_relation")
@@ -454,12 +493,34 @@ def _build_model(config: Any) -> nn.Module:
         "hidden_dim": int(_value(projector_config, "hidden_dim")),
         "output_dim": int(_value(projector_config, "output_dim")),
     }
+    h_projector = TeacherProjection(**projector_kwargs)
+    z_projector = TeacherProjection(**projector_kwargs)
+    memory = None
+    if _value(_value(model, "selective_memory"), "enabled", False):
+        from event_state.models.stage1_memory import Stage1Memory
+
+        representation = _value(_value(config, "dataset"), "representation")
+        # M1's active y projector starts from E0's active z draw. M2 keeps
+        # E1's h draw. The inactive projector is always a distinct module.
+        if _value(temporal_config, "type") == "identity":
+            h_projector, z_projector = z_projector, h_projector
+        # Both memory arms start with the same controller regardless of how
+        # many random draws the LSTM used. Leave the training RNG untouched.
+        with torch.random.fork_rng(devices=[]):
+            torch.default_generator.manual_seed(int(_value(config, "seed", 0)) + 1)
+            memory = Stage1Memory(
+                dim=projector_kwargs["input_dim"],
+                patch_size=event_encoder.patch_size,
+                normalize_mean=tuple(_value(representation, "normalize_mean")),
+                normalize_std=tuple(_value(representation, "normalize_std")),
+            )
     return EventStateModel(
         event_encoder=event_encoder,
         temporal_model=temporal_model,
-        h_projector=TeacherProjection(**projector_kwargs),
-        z_projector=TeacherProjection(**projector_kwargs),
+        h_projector=h_projector,
+        z_projector=z_projector,
         teacher_dim=int(_value(teacher_config, "embedding_dim", 384)),
+        selective_memory=memory,
     )
 
 

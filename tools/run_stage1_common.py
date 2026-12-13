@@ -35,7 +35,8 @@ DEFAULT_PREFLIGHT_TESTS = (
 )
 
 
-def plan(a):
+def plan(a, *, datasets=('dsec', 'm3ed'), check_inputs=True, allow_existing=False):
+    """Build common jobs. Study wrappers can preview a subset before server preflight."""
     skip = getattr(a, 'b3_skip', False)
     skip_suite = getattr(a, 'skip_placement_suite', False)
     relation_suite = getattr(a, 'relation_loss_suite', False)
@@ -68,9 +69,9 @@ def plan(a):
         raise ValueError('Specify three distinct GPU IDs')
     if a.seed < 0 or a.num_workers < 0:
         raise ValueError('seed/workers must be nonnegative')
-    if a.output_root.exists():
+    if not allow_existing and a.output_root.exists():
         raise FileExistsError('Use a fresh output root; do not overwrite prior runs')
-    if not a.teacher_checkpoint.is_file():
+    if check_inputs and not a.teacher_checkpoint.is_file():
         raise FileNotFoundError(a.teacher_checkpoint)
     if placements:
         specs = [(condition, 1) for condition in placements]
@@ -79,10 +80,12 @@ def plan(a):
     else:
         specs = [(e, 1) for e in ('E0', 'E1', 'E2')] + [('E1', 3)]
     jobs = []
-    for ds in ('dsec', 'm3ed'):
+    for ds in datasets:
         protocol = load_common(ds)
         stats_file = a.statistics_dir / f'{ds}_common.json'
-        stats = json.loads(stats_file.read_text())
+        stats = json.loads(stats_file.read_text()) if check_inputs else dict(
+            protocol_sha256=digest(protocol), sequences=protocol['splits']['train'],
+            normalize_mean=[0., 0., 0.], normalize_std=[1., 1., 1.])
         if stats.get('protocol_sha256') != digest(protocol) or stats.get('sequences') != protocol['splits']['train']:
             raise ValueError(f'{ds}: recompute normalization for the common train pool')
         if stats.get('event_window_us') is not None:
@@ -94,7 +97,7 @@ def plan(a):
         teacher_cache = a.data_root / ('DSEC_cache/dinov3_vits16' if ds == 'dsec' else 'm3ed_cache/dinov3_vits16_640x352')
         root = a.data_root / 'DSEC' if ds == 'dsec' else events
         for directory in (root, events, teacher_cache):
-            if not directory.is_dir():
+            if check_inputs and not directory.is_dir():
                 raise FileNotFoundError(directory)
         accumulation = 1
         branch_batch = 4 if ds == 'dsec' else 2
@@ -173,7 +176,8 @@ def plan(a):
             job = dict(name=name, label=label, world=world, command=cmd, steps=steps,
                 effective_clips=2 * branch_batch * accumulation * world,
                 planned_frames=steps * 2 * branch_batch * accumulation * world * clip,
-                statistics=str(stats_file.resolve()), statistics_sha256=hashlib.sha256(stats_file.read_bytes()).hexdigest(),
+                statistics=str(stats_file.resolve()),
+                statistics_sha256=hashlib.sha256(stats_file.read_bytes()).hexdigest() if check_inputs else None,
                 protocol=protocol)
             if placements:
                 job.update(condition=condition_id, after_blocks=list(blocks))
@@ -217,6 +221,8 @@ def validate_relation_run(root, intra_weight, cross_weight, stage):
 
 
 def execute(a, jobs):
+    if any(not job['statistics_sha256'] for job in jobs):
+        raise ValueError('Preview jobs require a fresh plan with server inputs before execution')
     a.output_root.mkdir(parents=True)
     logs = a.output_root / 'logs'
     logs.mkdir()

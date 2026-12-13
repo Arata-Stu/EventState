@@ -1,0 +1,49 @@
+cd /home/iASL/Arata_repo/EventState
+
+# D5の動作確認
+tail -n 10 outputs/sequence_memory_train_20261213_smoke.log
+
+# D5の本学習
+tail -n 10 outputs/sequence_memory_train_20261213.log
+
+# 学習Loss
+tail -n 3 outputs/sequence_memory_train_20261213/train.jsonl
+
+# 学習後の評価
+cat outputs/sequence_memory_20261213_event_with_controller/comparison.txt
+.............                                                            [100%]
+13 passed in 3.87s
+E1_b12_skip_seq32 E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32 | D5 学習済みゲート・イベントのみ | train3 | 1 GPU | seed=0
+[D5] GPU 0 | E1_b12_skip_seq32 E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32 | D5 学習済みゲート・イベントのみ | starting; 0.0 GiB reserved | log: /home/iASL/Arata_repo/EventState/outputs/sequence_memory_train_20261213_smoke/logs/D5.log
+[D5] GPU 0 | E1_b12_skip_seq32 E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32 | D5 学習済みゲート・イベントのみ | E1_b12_skip_seq32 E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32 | D5 学習済みゲート・イベントのみ | loading frozen T32 and RGB teacher
+[D5] GPU 0 | E1_b12_skip_seq32 E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32 | D5 学習済みゲート・イベントのみ | train3 controller | log: /home/iASL/Arata_repo/EventState/outputs/sequence_memory_train_20261213_smoke/logs/D5.log
+[D5] GPU 0 | E1_b12_skip_seq32 E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32 | D5 学習済みゲート・イベントのみ | completed | log: /home/iASL/Arata_repo/EventState/outputs/sequence_memory_train_20261213_smoke/logs/D5.log
+[D5] GPU 0 | E1_b12_skip_seq32 E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32 | D5 学習済みゲート・イベントのみ | [E1_b12_skip_seq32 E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32 | D5 学習済みゲート・イベントのみ] completed | 入力 96/96 | 残り時間を計測中
+[D5] GPU 0 | E1_b12_skip_seq32 E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32 | D5 学習済みゲート・イベントのみ | completed | log: /home/iASL/Arata_repo/EventState/outputs/sequence_memory_train_20261213_smoke/logs/D5.log
+Completed: /home/iASL/Arata_repo/EventState/outputs/sequence_memory_train_20261213_smoke/controller.pt
+[D5] GPU 0 | E1_b12_skip_seq32 E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32 | D5 学習済みゲート・イベントのみ | [E1_b12_skip_seq32 E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32 | D5 学習済みゲート・イベントのみ] train3 controller | 入力 14,586/16,430 | 現在工程の残り約0.05時間、12/13 23:47 JST目安（同工程の実測、後工程は別）
+[D5] GPU 0 | E1_b12_skip_seq32 E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32 | D5 学習済みゲート・イベントのみ | [E1_b12_skip_seq32 E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32 | D5 学習済みゲート・イベントのみ] train3 controller | 入力 14,902/16,430 | 現在工程の残り約0.04時間、12/13 23:47 JST目安（同工程の実測、後工程は別）
+[D5] GPU 0 | E1_b12_skip_seq32 E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32 | D5 学習済みゲート・イベントのみ | [E1_b12_skip_seq32 E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32 | D5 学習済みゲート・イベントのみ] train3 controller | 入力 15,216/16,430 | 現在工程の残り約0.03時間、12/13 23:47 JST目安（同工程の実測、後工程は別）
+[D5] GPU 0 | E1_b12_skip_seq32 E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32 | D5 学習済みゲート・イベントのみ | [E1_b12_skip_seq32 E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32 | D5 学習済みゲート・イベントのみ] train3 controller | 入力 15,531/16,430 | 現在工程の残り約0.02時間、12/13 23:47 JST目安（同工程の実測、後工程は別）
+[D5] GPU 0 | E1_b12_skip_seq32 E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32 | D5 学習済みゲート・イベントのみ | [E1_b12_skip_seq32 E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32 | D5 学習済みゲート・イベントのみ] train3 controller | 入力 15,847/16,430 | 現在工程の残り約0.02時間、12/13 23:47 JST目安（同工程の実測、後工程は別）
+[D5] GPU 0 | E1_b12_skip_seq32 E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32 | D5 学習済みゲート・イベントのみ | [E1_b12_skip_seq32 E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32 | D5 学習済みゲート・イベントのみ] train3 controller | 入力 16,167/16,430 | 現在工程の残り約0.01時間、12/13 23:47 JST目安（同工程の実測、後工程は別）
+[D5] GPU 0 | E1_b12_skip_seq32 E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32 | D5 学習済みゲート・イベントのみ | completed | log: /home/iASL/Arata_repo/EventState/outputs/sequence_memory_train_20261213/logs/D5.log
+[D5] GPU 0 | E1_b12_skip_seq32 E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32 | D5 学習済みゲート・イベントのみ | [E1_b12_skip_seq32 E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32 | D5 学習済みゲート・イベントのみ] completed | 入力 16,430/16,430 | 残り時間を計測中
+[D5] GPU 0 | E1_b12_skip_seq32 E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32 | D5 学習済みゲート・イベントのみ | completed | log: /home/iASL/Arata_repo/EventState/outputs/sequence_memory_train_20261213/logs/D5.log
+Completed: /home/iASL/Arata_repo/EventState/outputs/sequence_memory_train_20261213/controller.pt
+{"epoch": 1, "sequence": "car_urban_day_city_hall", "step": 1026, "windows": 16, "frame_index": 7425, "timestamp": 297000000, "read": 0.45767754316329956, "write": 0.8781249523162842, "distill": 0.03711608424782753, "read_bce": 0.5932542085647583, "write_bce": 0.6082837581634521, "supervised": 0.06853692978620529, "loss": 1.2386541366577148, "grad_norm": 1.0462138652801514}
+{"epoch": 1, "sequence": "car_urban_day_city_hall", "step": 1027, "windows": 16, "frame_index": 7441, "timestamp": 297640000, "read": 0.5350759625434875, "write": 0.7375710010528564, "distill": 0.04075414687395096, "read_bce": 0.5512293577194214, "write_bce": 0.6129526495933533, "supervised": 0.11711648106575012, "loss": 1.204936146736145, "grad_norm": 2.518446683883667}
+{"epoch": 1, "sequence": "car_urban_day_city_hall", "step": 1028, "windows": 11, "frame_index": 7452, "timestamp": 298080000, "read": 0.6451472640037537, "write": 0.5287190079689026, "distill": 0.05357551574707031, "read_bce": 0.3221242427825928, "write_bce": 0.4068053960800171, "supervised": 0.28037190437316895, "loss": 0.7825051546096802, "grad_norm": 5.823115825653076}
+E1_b12_skip_seq32 E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32 | D0 現在窓z・z専用head / D0h 現在窓h・毎窓リセット / D1 既存LSTM・履歴保持 / D2 局所活動で選択 / D5 学習済みゲート・イベントのみ
+car_urban_day_ucity_small_loop
+D0 現在窓z・z専用head | 全画面Q1 mIoU 23.687%、車IoU 26.374% | 固定車体ROI 5〜20秒 車再現率 4.181%、車→道路 95.819% | 40秒後〜Q1終了 車偽陽性率 8.761%、回復時 車偽陽性率 0.006%
+D0h 現在窓h・毎窓リセット | 全画面Q1 mIoU 21.660%、車IoU 26.247% | 固定車体ROI 5〜20秒 車再現率 4.720%、車→道路 95.280% | 40秒後〜Q1終了 車偽陽性率 10.818%、回復時 車偽陽性率 0.022%
+D1 既存LSTM・履歴保持 | 全画面Q1 mIoU 22.930%、車IoU 26.059% | 固定車体ROI 5〜20秒 車再現率 1.621%、車→道路 98.379% | 40秒後〜Q1終了 車偽陽性率 5.372%、回復時 車偽陽性率 0.017%
+D2 局所活動で選択 | 全画面Q1 mIoU 25.947%、車IoU 42.198% | 固定車体ROI 5〜20秒 車再現率 27.422%、車→道路 72.578%、過去の寄与 99.287% | 40秒後〜Q1終了 車偽陽性率 10.520%、回復時 車偽陽性率 0.009%
+D5 学習済みゲート・イベントのみ | 全画面Q1 mIoU 29.868%、車IoU 47.745% | 固定車体ROI 5〜20秒 車再現率 99.658%、車→道路 0.342%、過去の寄与 94.097% | 40秒後〜Q1終了 車偽陽性率 14.127%、回復時 車偽陽性率 0.022%
+car_urban_day_rittenhouse
+D0 現在窓z・z専用head | 全画面Q1 mIoU 29.074%、車IoU 39.114% | 全画面 5〜20秒 車再現率 67.761%、車→道路 3.485% | 回復時 車偽陽性率 0.519%
+D0h 現在窓h・毎窓リセット | 全画面Q1 mIoU 27.234%、車IoU 37.794% | 全画面 5〜20秒 車再現率 67.846%、車→道路 2.261% | 回復時 車偽陽性率 0.623%
+D1 既存LSTM・履歴保持 | 全画面Q1 mIoU 28.786%、車IoU 39.014% | 全画面 5〜20秒 車再現率 65.236%、車→道路 4.451% | 回復時 車偽陽性率 0.558%
+D2 局所活動で選択 | 全画面Q1 mIoU 32.838%、車IoU 45.906% | 全画面 5〜20秒 車再現率 68.417%、車→道路 2.175%、過去の寄与 86.642% | 回復時 車偽陽性率 0.625%
+D5 学習済みゲート・イベントのみ | 全画面Q1 mIoU 37.664%、車IoU 47.214% | 全画面 5〜20秒 車再現率 83.013%、車→道路 1.780%、過去の寄与 43.401% | 回復時 車偽陽性率 0.633%

@@ -56,8 +56,14 @@ class ProjectedStudent(nn.Module):
                 zp = self.student.project_z(z.detach())
             if hp is None:
                 hp = self.student.project_h(h.detach())
-        return dict(z=z.detach(), h=h.detach(), state=detach(out.get("state")),
-                    z_prediction=zp, h_prediction=hp)
+        result = dict(z=z.detach(), h=h.detach(), state=detach(out.get("state")),
+                      z_prediction=zp, h_prediction=hp)
+        if "memory_logits" in out:
+            # Only the auxiliary BCE needs a graph in addition to hp = P(y).
+            result["memory_logits"] = out["memory_logits"]
+            for name in ("memory_read", "memory_write", "memory_candidate", "memory_previous"):
+                result[name] = out[name].detach()
+        return result
 
 
 def wrap(model, h_enabled, z_enabled, device):

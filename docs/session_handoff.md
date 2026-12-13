@@ -2,6 +2,10 @@
 
 最終更新: 2026-12-14
 
+2026-12-14、[Stage 1でEncoderとMemoryを共同蒸留する4条件](stage1_selective_memory.md)を実装。M3ED共通train3・seed 0・T32、Random 1＋Stream 1、1更新試行64窓。E0 Encoder（z蒸留）、E1 Encoder＋LSTM（h蒸留）、M1 Encoder＋Memory（y蒸留）、M2 Encoder＋LSTM＋Memory（y蒸留）を同じDINOv3重みから初期化する。E1・M2は12層後スキップでLSTMの状態を継承する。M1・M2ではD5の読み書きと最終特徴を学習し、ゲートの補助教師は学習中の射影器で作る。従来の固定モデルによるD5とは別実験。サーバーで `env/bin/python -u tools/run_selective_memory_stage1.py --follow --gpus 0,1,2` によりCPU検査、各99更新の動作確認、各99,999更新の本学習まで最大3並列で進む。出力 `outputs/stage1_selective_memory_20261214/full/summary.json`。計画表示と標準ライブラリの関連64件を確認。サーバーへの反映、PyTorch数値検証、GPU学習、下流の保持・退出評価は未実施。M3ED教師色順の留保は継続。
+
+2026-12-14、[D5の動作確認・本学習・イベントのみの評価表](evaluation_records/20261214_d5_training_evaluation_received.json)を受領し台帳§154に記録した。`E1_b12_skip_seq32` E1 Encoder＋LSTM（h蒸留）・T32を固定し、M3ED共通train3でゲートを学習。GPU 0で96窓の確認後、本学習は16,430窓・1 epoch・1,028更新で完了。重みは `outputs/sequence_memory_train_20261213/controller.pt`。評価表は `outputs/sequence_memory_20261213_event_with_controller/comparison.txt`。D2 局所活動選択に対しD5 学習済みゲートのQ1車IoUはUCity +5.547 pt、Rittenhouse +1.308 pt。UCityの固定ROI 5〜20秒の車再現率は27.422→99.658%、40秒以降のQ1車偽陽性率は10.520→14.127%。比較表は既知2区間に限る。再学習は不要。次の診断候補は保存済みの時刻別偽陽性率と読み書きの照合、その後に公開val全系列での評価。評価親の成功印と生のJSONは未受領。
+
 2026-12-14、[M3EDのLSTM学習時・推論時比較動画](m3ed_readout_review.md)を実装。標準E0/z・E1/z・E1/hと同じhヘッドの毎窓リセット診断を公開val2の全区間で比較する。追加学習なし。ユーザーがSSH接続先の端末から直接実行するため、起動スクリプトにSSH接続や自動転送は含めない。sig-gpu5で `env/bin/python -u tools/render_m3ed_readout_review.py --follow --gpus 0,1,2` により最大2 GPUで描画する。閲覧ページはサーバーの `outputs/m3ed_readout_review_20261214/index.html`。標準ライブラリの関連30テストを確認。実データの動画生成と依存ライブラリを使うテストは未実行。
 
 2026-12-13、ユーザーの依頼に合わせて[D5 学習済みゲートの実装と実行手順](sequence_memory.md)を確認した。まず `tools.train_sequence_memory --max-frames-per-sequence 32` で3系列96窓・6更新を確認し、次に初期状態から共通train3を1 epoch学習する。学習対象は読み書きを決める小型ネットワークで、既存のE1 Encoder＋LSTM（h蒸留）・T32と射影器、Semantic headは固定する。本学習後は `tools.eval_sequence_memory --event-only --controller outputs/sequence_memory_train_20261213/controller.pt` でD1・D2と比較する。実行手順の提示までで、D5の学習・評価は未起動。

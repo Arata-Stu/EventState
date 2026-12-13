@@ -13,10 +13,13 @@ from typing import Any
 import torch
 from torch import Tensor, nn
 
+from event_state.models.temporal.stages import FourStageLSTM
+
 from .checkpoint import load_checkpoint, save_checkpoint
 from .data import CyclingDataIterator
 from .event_dropout import apply_temporal_event_dropout
 from .logging import TrainingLogger
+from .memory_supervision import memory_gate_loss
 from .metrics import EventCountAnalysis, WeightedMean, frame_cosine, global_gradient_norm
 from .observation_mask import apply_observation_mask
 from .optim import WarmupCosineScheduler
@@ -29,7 +32,7 @@ def _value(config: Any, name: str, default: Any = None) -> Any:
 
 
 class EventStateTrainer:
-    """Train E0/E1/E2 without placing the frozen teacher inside the student model."""
+    """Train the event student while keeping the frozen teacher separate."""
 
     def __init__(
         self,
@@ -433,20 +436,19 @@ class EventStateTrainer:
             raise ValueError("model.temporal.detach_state_every must be positive or null")
 
         current_state = state
-        z_chunks: list[Tensor] = []
-        h_chunks: list[Tensor] = []
+        chunks: dict[str, list[Tensor]] = {}
         for start in range(0, events.shape[1], detach_every):
             chunk = self.model.forward_sequence(
                 events[:, start : start + detach_every], state=current_state
             )
-            z_chunks.append(chunk["z"])
-            h_chunks.append(chunk["h"])
+            for name, value in chunk.items():
+                if name in ("z", "h") or name.startswith("memory_"):
+                    chunks.setdefault(name, []).append(value)
             current_state = self._detach_state(chunk.get("state"))
-        return {
-            "z": torch.cat(z_chunks, dim=1),
-            "h": torch.cat(h_chunks, dim=1),
-            "state": current_state,
-        }
+        result = {name: torch.cat(parts, dim=1) for name, parts in chunks.items()}
+        if "memory_logits" in result:
+            result["y"] = result["h"]
+        return {**result, "state": current_state}
 
     def _forward_objectives(
         self,
@@ -598,6 +600,15 @@ class EventStateTrainer:
             active_losses.append(
                 float(_value(z_config, "weight", 1.0)) * z_components["loss"]
             )
+        memory_metrics = {}
+        memory_config = _value(self.loss_config, "memory")
+        if memory_config is not None or "memory_logits" in outputs:
+            if memory_config is None or "memory_logits" not in outputs or not h_enabled:
+                raise ValueError("Selective memory requires gate outputs, loss.memory and y distillation")
+            gate_loss, memory_metrics = memory_gate_loss(
+                outputs, teacher_features, self.model.project_h, **memory_config
+            )
+            active_losses.append(gate_loss)
         total_loss = torch.stack(active_losses).sum()
 
         z_diagnostic = z if z.shape == teacher_features.shape else z_prediction
@@ -611,6 +622,10 @@ class EventStateTrainer:
             h_projected_frame_cosine = frame_cosine(
                 h_prediction.detach(), teacher_features
             )
+            if memory_metrics:
+                # The existing h interface exposes the final student readout y.
+                memory_metrics["y_distill_loss"] = h_components["loss"].detach()
+                memory_metrics["y_projected_cosine"] = h_projected_frame_cosine.mean()
             if getattr(self.teacher, "sequence_teacher", False):
                 # 384-d student and 768-d teacher have no raw cosine metric.
                 # Do not mislabel an untrained z projector as raw z similarity.
@@ -639,6 +654,7 @@ class EventStateTrainer:
             "event_dropout_mask": event_dropout_mask,
             "observation_mask": observation_mask,
             "observation_mask_metrics": observation_mask_metrics,
+            "memory_metrics": memory_metrics,
         }
 
     def _component_gradient_norms(self) -> dict[str, float]:
@@ -646,12 +662,20 @@ class EventStateTrainer:
         for attribute, label in (
             ("event_encoder", "event_encoder"),
             ("temporal_model", "temporal"),
+            ("selective_memory", "selective_memory"),
             ("h_projector", "h_projector"),
             ("z_projector", "z_projector"),
         ):
             module = getattr(self.model, attribute, None)
             if isinstance(module, nn.Module):
                 values[label] = global_gradient_norm(module.parameters())
+        # With a zero-initialized residual gain, the temporal norm on update 1
+        # can come entirely from alpha. Track the LSTM weights separately.
+        temporal = getattr(self.model, "temporal_model", None)
+        if isinstance(temporal, FourStageLSTM) and temporal.skip_scale is not None:
+            values["lstm"] = global_gradient_norm(
+                p for stage in temporal.stages for p in stage.lstm.parameters()
+            )
         return values
 
     def train_optimizer_step(
@@ -747,6 +771,7 @@ class EventStateTrainer:
             }
             batch_metrics.update(result.get("teacher_history_metrics", {}))
             batch_metrics.update(result.get("observation_mask_metrics", {}))
+            batch_metrics.update(result.get("memory_metrics", {}))
             if event_dropout_mask is not None:
                 batch_metrics["event_dropout_fraction"] = (
                     event_dropout_mask.float().mean()
@@ -810,6 +835,9 @@ class EventStateTrainer:
         )
         if joined:
             metrics['joined_batch_size_per_gpu'] = int(batch['events'].shape[0])
+        skip_scale = getattr(getattr(self.model, "temporal_model", None), "skip_scale", None)
+        if isinstance(skip_scale, Tensor) and skip_scale.numel() == 1:
+            metrics["skip_alpha"] = float(skip_scale.detach())
         for name, norm in gradient_norms.items():
             metrics[f"grad_norm/{name}"] = norm
         for index, (group, learning_rate) in enumerate(
@@ -895,6 +923,7 @@ class EventStateTrainer:
                 "h_projected_cosine": result["h_projected_frame_cosine"].mean(),
                 "z_projected_cosine": result["z_projected_frame_cosine"].mean(),
             }
+            values.update(result.get("memory_metrics", {}))
             if result.get("activity_fraction") is not None:
                 values["active_patch_fraction"] = result["activity_fraction"]
             for branch in ("h", "z"):
@@ -1050,7 +1079,7 @@ class EventStateTrainer:
                 self.logger.console("train_overflow", self.global_step, overflow)
                 self.logger.flush()
                 continue
-            if self.global_step % log_every == 0 or self.global_step == 1:
+            if self.global_step % log_every == 0 or self.global_step in (1, max_steps):
                 logged = {f"train/{name}": value for name, value in metrics.items()}
                 self.logger.scalars(logged, self.global_step)
                 self.logger.console("train", self.global_step, metrics)

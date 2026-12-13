@@ -1,0 +1,23 @@
+# @package _global_
+# The standard h projector receives the memory readout y in both M1 and M2.
+defaults:
+  - h_distill_lstm
+  - _self_
+
+experiment:
+  name: selective_memory_y_distill
+
+model:
+  selective_memory:
+    enabled: true
+
+loss:
+  memory:
+    read_weight: 1.0
+    write_weight: 1.0
+    margin: 0.02
+    min_cosine: 0.0
+    stability: 0.95
+
+optimizer:
+  memory_lr_mult: 1.0

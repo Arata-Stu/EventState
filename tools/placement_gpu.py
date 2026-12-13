@@ -19,7 +19,7 @@ def semantic_worker_gpus(proc_root=Path('/proc')):
             'render_sequence_retention_episode.py', 'render_sequence_branch_episode.py', 'render_m3ed_readout_review.py',
             'eval_sequence_activity_gate.py',
             'eval_ucity_mask_tracking.py', 'run_common_depth.py',
-            'eval_sequence_memory.py', 'train_sequence_memory.py',
+            'eval_sequence_memory.py', 'train_sequence_memory.py', 'run_selective_memory_stage1.py',
             'train_m3ed_semantic_joint.py', 'eval_m3ed_semantic_joint.py',
             'probe_sequence_memory_worker.py', 'train_long_sequence.py',
             'run_long_sequence_semantic.py')}

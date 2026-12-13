@@ -20,6 +20,8 @@ def _value(config: Any, name: str, default: Any = None) -> Any:
 def _component_for_parameter(name: str) -> str:
     if name.startswith("event_encoder.") or ".event_encoder." in name:
         return "event_encoder"
+    if name.startswith("selective_memory.") or ".selective_memory." in name:
+        return "memory"
     if (
         name.startswith("temporal_model.")
         or name.startswith("temporal.")
@@ -57,11 +59,12 @@ def build_optimizer(model: nn.Module, config: Any) -> torch.optim.Optimizer:
     multipliers = {
         "event_encoder": float(_value(config, "event_encoder_lr_mult", 1.0)),
         "temporal": float(_value(config, "temporal_lr_mult", 1.0)),
+        "memory": float(_value(config, "memory_lr_mult", 1.0)),
         "projector": float(_value(config, "projector_lr_mult", 1.0)),
         "other": 1.0,
     }
-    if any(multiplier < 0 for multiplier in multipliers.values()):
-        raise ValueError("Optimizer LR multipliers must be non-negative")
+    if any(not math.isfinite(multiplier) or multiplier < 0 for multiplier in multipliers.values()):
+        raise ValueError("Optimizer LR multipliers must be finite and non-negative")
 
     grouped: dict[tuple[str, bool], list[Tensor]] = defaultdict(list)
     parameter_names: dict[int, str] = {}

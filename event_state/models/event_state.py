@@ -7,6 +7,7 @@ from typing import Any
 from torch import Tensor, nn
 
 from .event_encoder import EventEncoder
+from .stage1_memory import Stage1Memory
 from .temporal.convlstm import ConvLSTM
 from .temporal.lstm import PatchwiseLSTM
 from .temporal.stages import FourStageLSTM
@@ -31,6 +32,7 @@ class EventStateModel(nn.Module):
         *,
         teacher_dim: int = 384,
         projector_hidden_dim: int = 768,
+        selective_memory: Stage1Memory | None = None,
     ) -> None:
         super().__init__()
         if not isinstance(event_encoder, nn.Module):
@@ -88,6 +90,14 @@ class EventStateModel(nn.Module):
         self.event_dim = event_dim
         self.temporal_dim = temporal_output_dim
         self.teacher_dim = int(teacher_dim)
+        if selective_memory is not None:
+            supported = (IdentityTemporalBackbone, PatchwiseLSTM, FourStageLSTM)
+            if not isinstance(temporal_model, supported):
+                raise ValueError("Selective memory requires identity or a patchwise LSTM")
+            if (selective_memory.dim != temporal_output_dim
+                    or selective_memory.patch_size != event_encoder.patch_size):
+                raise ValueError("Memory must match the encoder patches and temporal output")
+        self.selective_memory = selective_memory
 
     def encode_event(self, event: Tensor) -> Tensor:
         """Encode one frame from ``[B, C, H, W]`` to ``[B, N, D]``."""
@@ -108,6 +118,8 @@ class EventStateModel(nn.Module):
     ) -> tuple[Tensor, TemporalState]:
         """Update recurrent state for one ``[B, N, D]`` frame."""
 
+        if self.selective_memory is not None:
+            raise ValueError("Memory needs GEP activity. Use forward_sequence on a one-frame clip")
         if not isinstance(z, Tensor) or z.ndim != 3:
             shape = tuple(z.shape) if isinstance(z, Tensor) else type(z).__name__
             raise ValueError(f"z must have shape [B, N, D], got {shape}")
@@ -125,8 +137,32 @@ class EventStateModel(nn.Module):
             )
         return h, new_state
 
+    def _split_state(self, state: TemporalState) -> tuple[TemporalState, TemporalState]:
+        if self.selective_memory is None or state is None:
+            return state, None
+        temporal, memory = state
+        # The trainer can batch empty tuples alongside tensor states. The
+        # identity backbone itself requires None for its state.
+        return temporal or None, memory
+
+    def _readout(self, events, candidate, temporal_state, memory_state):
+        if self.selective_memory is None:
+            return {"h": candidate, "state": temporal_state}
+        output, saved = self.selective_memory(candidate, events, memory_state)
+        # The existing h projector and downstream h heads consume the final
+        # representation. Keep the pre-memory features as memory_candidate.
+        output["h"] = output["y"]
+        output["state"] = (temporal_state if temporal_state is not None else (), saved)
+        return output
+
     def forward_depth_stages(self, events: Tensor, state: TemporalState = None):
         """Return four ordered [B,T,N,D] features and the next stream state."""
+        temporal_state, memory_state = self._split_state(state)
+        stages, temporal_state = self._temporal_depth_stages(events, temporal_state)
+        output = self._readout(events, stages[-1], temporal_state, memory_state)
+        return (*stages[:-1], output["h"]), output["state"]
+
+    def _temporal_depth_stages(self, events: Tensor, state: TemporalState):
         batch, time = events.shape[:2]
         frames = events.flatten(0, 1)
         backbone = self.event_encoder.backbone
@@ -160,13 +196,14 @@ class EventStateModel(nn.Module):
         flat_events = events.reshape(
             batch_size * sequence_length, channels, height, width
         )
+        state, memory_state = self._split_state(state)
         if isinstance(self.temporal_model, FourStageLSTM):
             z, stages, new_state = self.temporal_model(
                 self.event_encoder.backbone, flat_events, batch_size, sequence_length, state
             )
             # Distillation and semantic probing share the block-12 output,
             # including when recurrent features entered the ViT earlier.
-            return {"z": z, "h": stages[-1], "state": new_state}
+            return {"z": z, **self._readout(events, stages[-1], new_state, memory_state)}
         flat_z = self.encode_event(flat_events)
         z = flat_z.reshape(
             batch_size, sequence_length, flat_z.shape[1], flat_z.shape[2]
@@ -188,7 +225,7 @@ class EventStateModel(nn.Module):
                 f"temporal_model returned feature dim {h.shape[-1]}, "
                 f"expected {self.temporal_dim}"
             )
-        return {"z": z, "h": h, "state": new_state}
+        return {"z": z, **self._readout(events, h, new_state, memory_state)}
 
     def project_h(self, h: Tensor) -> Tensor:
         projected = self.h_projector(h)

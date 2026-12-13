@@ -1,0 +1,271 @@
+{
+  "received_date_jst": "2026-12-14",
+  "log_excerpt": "20261214_d5_training_evaluation_received.txt",
+  "log_sha256": "f9e0fcf709866f2cf29a596cf2ab3188d0873eb22a7cdf7a6324be3102d09f22",
+  "condition": "E1_b12_skip_seq32",
+  "condition_label": "E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32",
+  "labels": {
+    "D0": "現在窓z・z専用head",
+    "D0h": "現在窓h・毎窓リセット",
+    "D1": "既存LSTM・履歴保持",
+    "D2": "局所活動で選択",
+    "D5": "学習済みゲート・イベントのみ"
+  },
+  "split": "m3ed_semantic_common_v1",
+  "train": [
+    "car_urban_day_penno_big_loop",
+    "car_urban_day_penno_small_loop",
+    "car_urban_day_city_hall"
+  ],
+  "validation": [
+    "car_urban_day_rittenhouse",
+    "car_urban_day_ucity_small_loop"
+  ],
+  "split_basis": "Training and evaluation code, prescribed commands and prior common M3ED protocol. Only smoke explicitly displays seed 0. Full-run seed 0, AdamW, LR 0.001 and teacher source auto are the prescribed defaults, pending raw summary confirmation.",
+  "smoke": {
+    "teacher_and_gate_preflight_tests_passed": 13,
+    "preflight_seconds": 3.87,
+    "frames": 96,
+    "gpu": 0,
+    "seed": 0,
+    "checkpoint": "/home/iASL/Arata_repo/EventState/outputs/sequence_memory_train_20261213_smoke/controller.pt"
+  },
+  "full": {
+    "seed_prescribed": 0,
+    "frames": 16430,
+    "gpu": 0,
+    "epoch": 1,
+    "steps": 1028,
+    "checkpoint": "/home/iASL/Arata_repo/EventState/outputs/sequence_memory_train_20261213/controller.pt",
+    "last_three_updates": [
+      {
+        "epoch": 1,
+        "sequence": "car_urban_day_city_hall",
+        "step": 1026,
+        "windows": 16,
+        "frame_index": 7425,
+        "timestamp": 297000000,
+        "read": 0.45767754316329956,
+        "write": 0.8781249523162842,
+        "distill": 0.03711608424782753,
+        "read_bce": 0.5932542085647583,
+        "write_bce": 0.6082837581634521,
+        "supervised": 0.06853692978620529,
+        "loss": 1.2386541366577148,
+        "grad_norm": 1.0462138652801514
+      },
+      {
+        "epoch": 1,
+        "sequence": "car_urban_day_city_hall",
+        "step": 1027,
+        "windows": 16,
+        "frame_index": 7441,
+        "timestamp": 297640000,
+        "read": 0.5350759625434875,
+        "write": 0.7375710010528564,
+        "distill": 0.04075414687395096,
+        "read_bce": 0.5512293577194214,
+        "write_bce": 0.6129526495933533,
+        "supervised": 0.11711648106575012,
+        "loss": 1.204936146736145,
+        "grad_norm": 2.518446683883667
+      },
+      {
+        "epoch": 1,
+        "sequence": "car_urban_day_city_hall",
+        "step": 1028,
+        "windows": 11,
+        "frame_index": 7452,
+        "timestamp": 298080000,
+        "read": 0.6451472640037537,
+        "write": 0.5287190079689026,
+        "distill": 0.05357551574707031,
+        "read_bce": 0.3221242427825928,
+        "write_bce": 0.4068053960800171,
+        "supervised": 0.28037190437316895,
+        "loss": 0.7825051546096802,
+        "grad_norm": 5.823115825653076
+      }
+    ]
+  },
+  "source": "/home/iASL/Arata_repo/EventState/outputs/sequence_memory_20261213_event_with_controller/comparison.txt",
+  "scope": "D5 received event-only evaluation table. Q1 is the selected low-activity episode. Percentage units. UCity hold and FPR use the fixed post hoc ROI, Rittenhouse uses the whole image. InternImage pseudo-labels. Physical RGB channel order remains unverified.",
+  "verification": "Parent completion lines for smoke and training. Evaluation comparison.txt was supplied, not the evaluation parent success marker. No raw summaries, weights, per-frame counts or predictions received.",
+  "prior_table": "20261213_sequence_memory_results_received.json",
+  "episodes": {
+    "car_urban_day_ucity_small_loop": {
+      "hold_and_fpr_scope": "fixed_car_roi",
+      "roi_xyxy": [
+        330,
+        245,
+        390,
+        305
+      ],
+      "hold_s": "(5,20]",
+      "late_s": "(40,50.64]",
+      "recovery_s": "(50.64,55.60]",
+      "metrics": {
+        "D0": {
+          "image_q1_miou_pct": 23.687,
+          "image_q1_car_iou_pct": 26.374,
+          "hold_car_recall_pct": 4.181,
+          "hold_car_to_road_pct": 95.819,
+          "late_car_fpr_pct": 8.761,
+          "recovery_car_fpr_pct": 0.006
+        },
+        "D0h": {
+          "image_q1_miou_pct": 21.66,
+          "image_q1_car_iou_pct": 26.247,
+          "hold_car_recall_pct": 4.72,
+          "hold_car_to_road_pct": 95.28,
+          "late_car_fpr_pct": 10.818,
+          "recovery_car_fpr_pct": 0.022
+        },
+        "D1": {
+          "image_q1_miou_pct": 22.93,
+          "image_q1_car_iou_pct": 26.059,
+          "hold_car_recall_pct": 1.621,
+          "hold_car_to_road_pct": 98.379,
+          "late_car_fpr_pct": 5.372,
+          "recovery_car_fpr_pct": 0.017
+        },
+        "D2": {
+          "image_q1_miou_pct": 25.947,
+          "image_q1_car_iou_pct": 42.198,
+          "hold_car_recall_pct": 27.422,
+          "hold_car_to_road_pct": 72.578,
+          "hold_past_weight_pct": 99.287,
+          "late_car_fpr_pct": 10.52,
+          "recovery_car_fpr_pct": 0.009
+        },
+        "D5": {
+          "image_q1_miou_pct": 29.868,
+          "image_q1_car_iou_pct": 47.745,
+          "hold_car_recall_pct": 99.658,
+          "hold_car_to_road_pct": 0.342,
+          "hold_past_weight_pct": 94.097,
+          "late_car_fpr_pct": 14.127,
+          "recovery_car_fpr_pct": 0.022
+        }
+      },
+      "d5_minus_baseline_pt_from_displayed_percentages": {
+        "D1": {
+          "image_q1_miou_pct": 6.938,
+          "image_q1_car_iou_pct": 21.686,
+          "hold_car_recall_pct": 98.037,
+          "hold_car_to_road_pct": -98.037,
+          "late_car_fpr_pct": 8.755,
+          "recovery_car_fpr_pct": 0.005
+        },
+        "D2": {
+          "image_q1_miou_pct": 3.921,
+          "image_q1_car_iou_pct": 5.547,
+          "hold_car_recall_pct": 72.236,
+          "hold_car_to_road_pct": -72.236,
+          "hold_past_weight_pct": -5.19,
+          "late_car_fpr_pct": 3.607,
+          "recovery_car_fpr_pct": 0.013
+        },
+        "D3": {
+          "image_q1_miou_pct": -12.236,
+          "image_q1_car_iou_pct": -25.672,
+          "hold_car_recall_pct": -0.342,
+          "hold_car_to_road_pct": 0.342,
+          "hold_past_weight_pct": -5.903,
+          "late_car_fpr_pct": -6.698,
+          "recovery_car_fpr_pct": -0.016
+        },
+        "D4": {
+          "image_q1_miou_pct": -0.776,
+          "image_q1_car_iou_pct": -7.07,
+          "hold_car_recall_pct": 4.797,
+          "hold_car_to_road_pct": -4.797,
+          "hold_past_weight_pct": -5.903,
+          "late_car_fpr_pct": -4.434,
+          "recovery_car_fpr_pct": -0.009
+        }
+      }
+    },
+    "car_urban_day_rittenhouse": {
+      "hold_and_fpr_scope": "image",
+      "roi_xyxy": null,
+      "hold_s": "(5,20]",
+      "late_s": null,
+      "recovery_s": "(30.04,35.00]",
+      "metrics": {
+        "D0": {
+          "image_q1_miou_pct": 29.074,
+          "image_q1_car_iou_pct": 39.114,
+          "hold_car_recall_pct": 67.761,
+          "hold_car_to_road_pct": 3.485,
+          "recovery_car_fpr_pct": 0.519
+        },
+        "D0h": {
+          "image_q1_miou_pct": 27.234,
+          "image_q1_car_iou_pct": 37.794,
+          "hold_car_recall_pct": 67.846,
+          "hold_car_to_road_pct": 2.261,
+          "recovery_car_fpr_pct": 0.623
+        },
+        "D1": {
+          "image_q1_miou_pct": 28.786,
+          "image_q1_car_iou_pct": 39.014,
+          "hold_car_recall_pct": 65.236,
+          "hold_car_to_road_pct": 4.451,
+          "recovery_car_fpr_pct": 0.558
+        },
+        "D2": {
+          "image_q1_miou_pct": 32.838,
+          "image_q1_car_iou_pct": 45.906,
+          "hold_car_recall_pct": 68.417,
+          "hold_car_to_road_pct": 2.175,
+          "hold_past_weight_pct": 86.642,
+          "recovery_car_fpr_pct": 0.625
+        },
+        "D5": {
+          "image_q1_miou_pct": 37.664,
+          "image_q1_car_iou_pct": 47.214,
+          "hold_car_recall_pct": 83.013,
+          "hold_car_to_road_pct": 1.78,
+          "hold_past_weight_pct": 43.401,
+          "recovery_car_fpr_pct": 0.633
+        }
+      },
+      "d5_minus_baseline_pt_from_displayed_percentages": {
+        "D1": {
+          "image_q1_miou_pct": 8.878,
+          "image_q1_car_iou_pct": 8.2,
+          "hold_car_recall_pct": 17.777,
+          "hold_car_to_road_pct": -2.671,
+          "recovery_car_fpr_pct": 0.075
+        },
+        "D2": {
+          "image_q1_miou_pct": 4.826,
+          "image_q1_car_iou_pct": 1.308,
+          "hold_car_recall_pct": 14.596,
+          "hold_car_to_road_pct": -0.395,
+          "hold_past_weight_pct": -43.241,
+          "recovery_car_fpr_pct": 0.008
+        },
+        "D3": {
+          "image_q1_miou_pct": -7.512,
+          "image_q1_car_iou_pct": -9.207,
+          "hold_car_recall_pct": 2.722,
+          "hold_car_to_road_pct": -0.007,
+          "hold_past_weight_pct": -50.964,
+          "recovery_car_fpr_pct": 0.153
+        },
+        "D4": {
+          "image_q1_miou_pct": 1.242,
+          "image_q1_car_iou_pct": 3.251,
+          "hold_car_recall_pct": 15.445,
+          "hold_car_to_road_pct": -0.351,
+          "hold_past_weight_pct": -54.496,
+          "recovery_car_fpr_pct": -0.035
+        }
+      }
+    }
+  },
+  "displayed_percentages": 59,
+  "shared_percentages_identical_to_prior": 46
+}
