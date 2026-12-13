@@ -1,6 +1,8 @@
 # EventState セッション引き継ぎメモ
 
-最終更新: 2026-12-13
+最終更新: 2026-12-14
+
+2026-12-14、[M3EDのLSTM学習時・推論時比較動画](m3ed_readout_review.md)を実装。標準E0/z・E1/z・E1/hと同じhヘッドの毎窓リセット診断を公開val2の全区間で比較する。追加学習なし。ユーザーがSSH接続先の端末から直接実行するため、起動スクリプトにSSH接続や自動転送は含めない。sig-gpu5で `env/bin/python -u tools/render_m3ed_readout_review.py --follow --gpus 0,1,2` により最大2 GPUで描画する。閲覧ページはサーバーの `outputs/m3ed_readout_review_20261214/index.html`。標準ライブラリの関連30テストを確認。実データの動画生成と依存ライブラリを使うテストは未実行。
 
 2026-12-13、ユーザーの依頼に合わせて[D5 学習済みゲートの実装と実行手順](sequence_memory.md)を確認した。まず `tools.train_sequence_memory --max-frames-per-sequence 32` で3系列96窓・6更新を確認し、次に初期状態から共通train3を1 epoch学習する。学習対象は読み書きを決める小型ネットワークで、既存のE1 Encoder＋LSTM（h蒸留）・T32と射影器、Semantic headは固定する。本学習後は `tools.eval_sequence_memory --event-only --controller outputs/sequence_memory_train_20261213/controller.pt` でD1・D2と比較する。実行手順の提示までで、D5の学習・評価は未起動。
 

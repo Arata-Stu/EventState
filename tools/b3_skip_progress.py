@@ -131,7 +131,7 @@ def launch_and_follow(command, log):
         reader.seek(0, os.SEEK_END)
         job = subprocess.Popen(command, cwd=PROJECT, stdin=subprocess.DEVNULL, stdout=writer,
                                stderr=subprocess.STDOUT, start_new_session=True)
-        print(f"PID={job.pid}  log={log}  (Ctrl+Cでログ表示を終了、学習は継続)", flush=True)
+        print(f"PID={job.pid}  log={log}  (Ctrl+Cでログ表示を終了、処理は継続)", flush=True)
         while True:
             chunk = reader.read(65536)
             if chunk:

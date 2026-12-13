@@ -72,7 +72,8 @@ class PipelineProgressTests(unittest.TestCase):
             for name in ("run_b3_skip.sh", "run_skip_placements.sh", "run_final_skip.sh", "run_relation_loss.sh",
                          "b3_skip_progress.py", "b3_semantic_timing.py",
                          "common_depth_parallel.py", "depth_slots.py", "progress_eta.py",
-                         "placement_conditions.py", "memory_ablation_conditions.py", "stage1_progress.py", "summarize_training_logs.py"):
+                         "placement_conditions.py", "memory_ablation_conditions.py", "sequence_length_conditions.py",
+                         "stage1_progress.py", "summarize_training_logs.py"):
                 shutil.copy(progress.PROJECT / "tools" / name, tools)
             record = project / progress.RATE_RECORD.relative_to(progress.PROJECT)
             record.parent.mkdir(parents=True)
