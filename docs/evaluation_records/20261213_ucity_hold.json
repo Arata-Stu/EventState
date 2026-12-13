@@ -1,0 +1,105 @@
+{
+  "source": "/home/iASL/Arata_repo/EventState/outputs/sequence_retention_review_20261209/runs/m3ed_semantic_ucity_small_loop_sequence_retention",
+  "source_hdf5_sha256": "3c39b00b7ead27421ea504df5f8ee6b2f287a727d8bc2d08456b45af167486e1",
+  "crop_sha256": {
+    "target": "e401b1a1bc7285d9d358a00bce2af47c2da4b332cb8537622013701567f97008",
+    "E1_b12_skip_seq32_z": "ba6538d335bbb5bd70ee968e8593cca84ea90ac895f6ac5255accf97877c94bb",
+    "E1_b12_skip_seq32_h_keep": "e9835fba6f0432fcb803f8831ac8ce78286c5e2d847a45897b5b85da72d79544"
+  },
+  "seed": 0,
+  "split": "m3ed_semantic_common_v1: train3 / public validation2",
+  "condition": "E1_b12_skip_seq32",
+  "condition_name": "E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32",
+  "roi": {
+    "x0": 330,
+    "y0": 245,
+    "x1": 390,
+    "y1": 305,
+    "coordinates": "half-open image-fixed original 640x352 pixels; no object tracking",
+    "selection": "posthoc fixed ROI selected after qualitative inspection of error location; not an independently pre-registered region"
+  },
+  "reference": "InternImage 11-class pseudo labels; no instance tracking",
+  "onset_us": 257560000,
+  "last_q1_us": 308200000,
+  "rule": "Union of raw car decisions on [t-duration,t] clipped at -5 s, or current OR onset after a supplied onset. No motion or instance association.",
+  "score": "Pooled pixel counts. Hold TP on (5,20] s, late FP on (40,50.64] s, recovery FP on (50.64,55.6] s.",
+  "support": {
+    "hold_car": 1350000,
+    "late_noncar": 298379,
+    "recovery_noncar": 446400
+  },
+  "branches": {
+    "z": {
+      "onset_car": 2950,
+      "onset_tp": 2585,
+      "policies": {
+        "last_0s": {
+          "hold_tp": 56445,
+          "late_fp": 26140,
+          "recovery_fp": 27
+        },
+        "last_1s": {
+          "hold_tp": 362720,
+          "late_fp": 137758,
+          "recovery_fp": 358
+        },
+        "last_5s": {
+          "hold_tp": 884701,
+          "late_fp": 293439,
+          "recovery_fp": 206116
+        },
+        "last_10s": {
+          "hold_tp": 1118571,
+          "late_fp": 298379,
+          "recovery_fp": 441652
+        },
+        "last_20s": {
+          "hold_tp": 1350000,
+          "late_fp": 298379,
+          "recovery_fp": 446400
+        },
+        "onset_union": {
+          "hold_tp": 1106250,
+          "late_fp": 204776,
+          "recovery_fp": 365800
+        }
+      }
+    },
+    "h_keep": {
+      "onset_car": 2868,
+      "onset_tp": 2584,
+      "policies": {
+        "last_0s": {
+          "hold_tp": 21878,
+          "late_fp": 16030,
+          "recovery_fp": 75
+        },
+        "last_1s": {
+          "hold_tp": 179004,
+          "late_fp": 116707,
+          "recovery_fp": 702
+        },
+        "last_5s": {
+          "hold_tp": 698810,
+          "late_fp": 281438,
+          "recovery_fp": 196621
+        },
+        "last_10s": {
+          "hold_tp": 1006086,
+          "late_fp": 298379,
+          "recovery_fp": 429933
+        },
+        "last_20s": {
+          "hold_tp": 1350000,
+          "late_fp": 298379,
+          "recovery_fp": 446400
+        },
+        "onset_union": {
+          "hold_tp": 1075500,
+          "late_fp": 186728,
+          "recovery_fp": 355632
+        }
+      }
+    }
+  }
+}

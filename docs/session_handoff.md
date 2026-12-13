@@ -1,6 +1,10 @@
 # EventState セッション引き継ぎメモ
 
-最終更新: 2026-12-11
+最終更新: 2026-12-13
+
+2026-12-13、ユーザー依頼で[提案Dの比較評価とゲート学習](sequence_memory.md)を実装。`E1_b12_skip_seq32` E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32を凍結し、D0 現在窓z、D0h 毎窓リセットh、D1 既存LSTM、D2 局所活動選択、D3 現在の教師との類似度で選択、D4 保存時からの教師変化で選択を同一時刻で評価する。D3・D4はRGB教師を使う診断。D5 学習済みゲートはM3ED共通train 3系列で読み書きを学習し、イベントのみで推論する。まずサーバー同期後に `env/bin/python -m tools.eval_sequence_memory --follow --gpus 0,1,2` で公開valのUCity・Rittenhouseを最大2 GPU並列で再生し、`outputs/sequence_memory_20261213/comparison.txt` の固定車体ROI 5〜20秒の車再現率と後半・回復の偽陽性率を確認する。次はD5の32窓動作確認、全系列学習、イベントのみの評価。固定パッチでの検証であり物体IDは追わない。教師の色順は未確定。sig-gpu5のSSH認証が通らず、サーバーでのTorchテスト・実データ評価・学習は未実施。
+
+2026-12-13、[低活動と遮蔽下の物体追跡の文献調査・実験案](event_silence_object_permanence.md)を追加。台帳§150に§126の保存画素の再集計を記録した。`E1_b12_skip_seq32` E1 Encoder＋LSTM（h蒸留）・T32、seed 0、M3ED共通train3／公開val2のUCity事後選択ROIで、開始時のz車予測を現在のzに重ね続けると5〜20秒の再現率は4.181→81.944%、回復時の偽陽性率も0.006→81.944%。時刻指定の後処理で、§149の自動追跡とは異なる。次の候補は同じ前方車マスクから保持・位置更新・部分的な出力停止を順に比較し、次に停止／移動済みの履歴に同一の無発火入力を続けて記憶利用を検査すること。新しいモデルの採用は未決定。学習・推論・既存ジョブの変更なし。
 
 2026-12-11、LSTM残差スキップのDepth比較を追加。[実行手順](common_depth_parallel.md#lstm残差スキップのdepth比較)。DSEC・M3EDでseed 0の99,999更新済みStage 1を凍結し、`E1_b12_skip` E1 Encoder＋LSTM（h蒸留）・12層後スキップと `E1_b3_6_9_12_skip` E1 Encoder＋LSTM（h蒸留）・4段スキップのDepth headを各データセット2本、計4本学習する。同じ配置の完了済みスキップなし対照と、全体・活動Q1〜Q5のDepth誤差およびDSEC公開valの視差誤差を比較する。共有枠はDepth全体で最大2本。出力 `outputs/stage2_skip_placement_depth_20261211/summary.json`、同名runのログは `outputs/stage2_skip_placement_depth_20261211.log`。SSH認証が通らなかったため、サーバーでのpreflightと起動は未実施。
 
