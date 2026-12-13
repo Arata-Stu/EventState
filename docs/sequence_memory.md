@@ -26,13 +26,19 @@ env/bin/python -m tools.eval_sequence_memory --follow --gpus 0,1,2 --reseed-onse
 ### 2. D5の入出力を確認し、共通train 3系列で学習する
 
 ```bash
-env/bin/python -m tools.train_sequence_memory --follow --gpus 0,1,2 --max-frames-per-sequence 32
+env/bin/python -m tools.train_sequence_memory --follow --gpus 0,1,2 --max-frames-per-sequence 32 &&
 env/bin/python -m tools.train_sequence_memory --follow --gpus 0,1,2 --epochs 1 --tbptt 16 --lr 0.001 --seed 0
 ```
 
-1行目は各系列の先頭32窓に限る動作確認で、出力は `outputs/sequence_memory_train_20261213_smoke/` となる。2行目は同じ初期条件から全窓で学習する。学習対象はPenno big loop、Penno small loop、City Hallである。UCityとRittenhouseは学習に含めない。公開valでのモデル選択は行わない。
+1行目は各系列の先頭32窓に限る動作確認で、出力は `outputs/sequence_memory_train_20261213_smoke/` となる。各系列の最初の1窓で記憶を初期化し、残る31窓を16窓と15窓に分けて2回更新する。3系列で計96窓、6回の更新となる。正常終了後、2行目で同じ初期条件から全窓で学習する。学習対象はPenno big loop、Penno small loop、City Hallである。UCityとRittenhouseは学習に含めない。公開valでのモデル選択は行わない。
 
 学習結果は `outputs/sequence_memory_train_20261213/` に保存する。`train.jsonl` の各行は1回の更新で、損失、勾配ノルム、ゲートの平均、読み書きの教師が有効だったパッチの割合 `supervised` を含む。`controller.pt` はゲートと学習条件だけを含む。評価では完了印、SHA-256、学習対象、元の重みとplanの一致を検査し、動作確認用の重みは受け付けない。
+
+本学習中に別の端末で更新を確認するには、プロジェクト直下で次を実行する。`step` は系列をまたぐ累積更新数である。`--follow` の表示を途中で止めると起動済みの工程は続くが、シェルで `&&` に続けた次の工程は自動で開始されない。
+
+```bash
+tail -n 3 -F outputs/sequence_memory_train_20261213/train.jsonl
+```
 
 ### 3. イベントだけでD5を評価する
 

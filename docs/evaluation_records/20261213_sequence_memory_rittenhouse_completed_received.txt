@@ -1,0 +1,6 @@
+2026-12-13 ユーザーから受領した追跡ログの抜粋。
+親ログ: /home/iASL/Arata_repo/EventState/outputs/sequence_memory_20261213.log
+
+[m3ed_semantic_rittenhouse_sequence_retention] GPU 1 | car_urban_day_rittenhouse | E1_b12_skip_seq32 E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32 | [m3ed_semantic_rittenhouse_sequence_retention] completed | 入力 7,269/7,269 | 残り時間を計測中
+[m3ed_semantic_rittenhouse_sequence_retention] GPU 1 | car_urban_day_rittenhouse | E1_b12_skip_seq32 E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32 | completed | log: /home/iASL/Arata_repo/EventState/outputs/sequence_memory_20261213/logs/m3ed_semantic_rittenhouse_sequence_retention.log
+[m3ed_semantic_ucity_small_loop_sequence_retention] GPU 0 | car_urban_day_ucity_small_loop | E1_b12_skip_seq32 E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32 | [m3ed_semantic_ucity_small_loop_sequence_retention] evaluating memory policies | 入力 6,314/7,829 | 残り時間を計測中

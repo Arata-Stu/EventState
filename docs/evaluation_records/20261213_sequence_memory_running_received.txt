@@ -1,0 +1,122 @@
+(
+  cd /home/iASL/Arata_repo/EventState || exit 1
+  pgrep -afu "$(id -un)" '[e]val_sequence_memory|[t]rain_sequence_memory' \
+    || echo "対象プロセスなし"
+
+  python3 - <<'PY'
+import json
+from pathlib import Path
+
+r = Path("outputs/sequence_memory_20261213")
+print("系列別の完了印:", [str(p) for p in r.glob("*/_SUCCESS")])
+
+for p in sorted((r / "logs").glob("*.status.json")):
+    print(f"\n進捗: {p.name}")
+    print(json.dumps(json.loads(p.read_text()), ensure_ascii=False))
+
+logs = [r.with_suffix(".log"), *sorted((r / "logs").glob("*.log"))]
+for p in logs:
+    print(f"\n===== {p} =====")
+    if not p.is_file():
+        print("ログなし")
+        continue
+    with p.open("rb") as f:
+        f.seek(max(0, p.stat().st_size - 16000))
+        print("\n".join(f.read().decode(errors="replace").splitlines()[-60:]))
+PY
+)
+4907 env/bin/python -m tools.eval_sequence_memory --follow --gpus 0,1,2
+4908 /home/iASL/Arata_repo/EventState/env/bin/python -u -m tools.eval_sequence_memory --source-plan /home/iASL/Arata_repo/EventState/outputs/sequence_retention_review_20261209/plan.json --output /home/iASL/Arata_repo/EventState/outputs/sequence_memory_20261213 --occupancy 0.01 --stability 0.95 --gpus 0,1,2 --teacher-source auto
+5023 /home/iASL/Arata_repo/EventState/env/bin/python -u /home/iASL/Arata_repo/EventState/tools/eval_sequence_memory.py --worker m3ed_semantic_ucity_small_loop_sequence_retention --source-plan /home/iASL/Arata_repo/EventState/outputs/sequence_retention_review_20261209/plan.json --output /home/iASL/Arata_repo/EventState/outputs/sequence_memory_20261213/m3ed_semantic_ucity_small_loop_sequence_retention --occupancy 0.01 --stability 0.95 --gpus 0,1,2 --teacher-source auto --source-plan-sha256 fde9bfbf2c42badc46ad5ee2cb49ee97861c36a1f1c642ea6d5851424b2d8824 --worker-status /home/iASL/Arata_repo/EventState/outputs/sequence_memory_20261213/logs/m3ed_semantic_ucity_small_loop_sequence_retention.status.json --worker-result /home/iASL/Arata_repo/EventState/outputs/sequence_memory_20261213/logs/m3ed_semantic_ucity_small_loop_sequence_retention.result.json
+5028 /home/iASL/Arata_repo/EventState/env/bin/python -u /home/iASL/Arata_repo/EventState/tools/eval_sequence_memory.py --worker m3ed_semantic_rittenhouse_sequence_retention --source-plan /home/iASL/Arata_repo/EventState/outputs/sequence_retention_review_20261209/plan.json --output /home/iASL/Arata_repo/EventState/outputs/sequence_memory_20261213/m3ed_semantic_rittenhouse_sequence_retention --occupancy 0.01 --stability 0.95 --gpus 0,1,2 --teacher-source auto --source-plan-sha256 fde9bfbf2c42badc46ad5ee2cb49ee97861c36a1f1c642ea6d5851424b2d8824 --worker-status /home/iASL/Arata_repo/EventState/outputs/sequence_memory_20261213/logs/m3ed_semantic_rittenhouse_sequence_retention.status.json --worker-result /home/iASL/Arata_repo/EventState/outputs/sequence_memory_20261213/logs/m3ed_semantic_rittenhouse_sequence_retention.result.json
+系列別の完了印: []
+
+進捗: m3ed_semantic_rittenhouse_sequence_retention.status.json
+{"started_at": 1797139876.6502013, "pid": 5028, "gpu": "1", "phase": "evaluating memory policies", "completed_inputs": 6925, "total_inputs": 7269, "remaining_cache_bytes": 0, "phase_completed_inputs": 657, "phase_total_inputs": 1001, "remaining_seconds": 31.497631055552784}
+
+進捗: m3ed_semantic_ucity_small_loop_sequence_retention.status.json
+{"started_at": 1797139876.5623724, "pid": 5023, "gpu": "0", "phase": "warmup from sequence start", "completed_inputs": 4811, "total_inputs": 7829, "remaining_cache_bytes": 0, "phase_completed_inputs": 4811, "phase_total_inputs": 6313, "remaining_seconds": 140.64710712539014}
+
+===== outputs/sequence_memory_20261213.log =====
+............                                                             [100%]
+12 passed in 5.30s
+E1_b12_skip_seq32 E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32 | D0 現在窓z・z専用head / D0h 現在窓h・毎窓リセット / D1 既存LSTM・履歴保持 / D2 局所活動で選択 / D3 現在の教師との類似度で選択（Oracle） / D4 保存時からの教師変化で選択（Oracle） | 最大2 GPU並列
+[m3ed_semantic_ucity_small_loop_sequence_retention] GPU 0 | car_urban_day_ucity_small_loop | E1_b12_skip_seq32 E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32 | starting; 0.0 GiB reserved | log: /home/iASL/Arata_repo/EventState/outputs/sequence_memory_20261213/logs/m3ed_semantic_ucity_small_loop_sequence_retention.log
+[m3ed_semantic_rittenhouse_sequence_retention] GPU 1 | car_urban_day_rittenhouse | E1_b12_skip_seq32 E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32 | starting; 0.0 GiB reserved | log: /home/iASL/Arata_repo/EventState/outputs/sequence_memory_20261213/logs/m3ed_semantic_rittenhouse_sequence_retention.log
+[m3ed_semantic_ucity_small_loop_sequence_retention] GPU 0 | car_urban_day_ucity_small_loop | E1_b12_skip_seq32 E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32 | loading frozen T32 and heads | log: /home/iASL/Arata_repo/EventState/outputs/sequence_memory_20261213/logs/m3ed_semantic_ucity_small_loop_sequence_retention.log
+[m3ed_semantic_ucity_small_loop_sequence_retention] GPU 0 | car_urban_day_ucity_small_loop | E1_b12_skip_seq32 E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32 | [m3ed_semantic_ucity_small_loop_sequence_retention] loading frozen T32 and heads | 入力 0/7,829 | 残り時間を計測中
+[m3ed_semantic_rittenhouse_sequence_retention] GPU 1 | car_urban_day_rittenhouse | E1_b12_skip_seq32 E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32 | loading frozen T32 and heads | log: /home/iASL/Arata_repo/EventState/outputs/sequence_memory_20261213/logs/m3ed_semantic_rittenhouse_sequence_retention.log
+[m3ed_semantic_rittenhouse_sequence_retention] GPU 1 | car_urban_day_rittenhouse | E1_b12_skip_seq32 E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32 | [m3ed_semantic_rittenhouse_sequence_retention] loading frozen T32 and heads | 入力 0/7,269 | 残り時間を計測中
+[m3ed_semantic_ucity_small_loop_sequence_retention] GPU 0 | car_urban_day_ucity_small_loop | E1_b12_skip_seq32 E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32 | warmup from sequence start | log: /home/iASL/Arata_repo/EventState/outputs/sequence_memory_20261213/logs/m3ed_semantic_ucity_small_loop_sequence_retention.log
+[m3ed_semantic_rittenhouse_sequence_retention] GPU 1 | car_urban_day_rittenhouse | E1_b12_skip_seq32 E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32 | warmup from sequence start | log: /home/iASL/Arata_repo/EventState/outputs/sequence_memory_20261213/logs/m3ed_semantic_rittenhouse_sequence_retention.log
+[m3ed_semantic_ucity_small_loop_sequence_retention] GPU 0 | car_urban_day_ucity_small_loop | E1_b12_skip_seq32 E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32 | [m3ed_semantic_ucity_small_loop_sequence_retention] warmup from sequence start | 入力 1/7,829 | 残り時間を計測中
+[m3ed_semantic_rittenhouse_sequence_retention] GPU 1 | car_urban_day_rittenhouse | E1_b12_skip_seq32 E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32 | [m3ed_semantic_rittenhouse_sequence_retention] warmup from sequence start | 入力 1/7,269 | 残り時間を計測中
+[m3ed_semantic_ucity_small_loop_sequence_retention] GPU 0 | car_urban_day_ucity_small_loop | E1_b12_skip_seq32 E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32 | [m3ed_semantic_ucity_small_loop_sequence_retention] warmup from sequence start | 入力 311/7,829 | 現在工程の残り約0.16時間、12/13 14:41 JST目安（同工程の実測、後工程は別）
+[m3ed_semantic_rittenhouse_sequence_retention] GPU 1 | car_urban_day_rittenhouse | E1_b12_skip_seq32 E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32 | [m3ed_semantic_rittenhouse_sequence_retention] warmup from sequence start | 入力 462/7,269 | 現在工程の残り約0.11時間、12/13 14:38 JST目安（同工程の実測、後工程は別）
+[m3ed_semantic_ucity_small_loop_sequence_retention] GPU 0 | car_urban_day_ucity_small_loop | E1_b12_skip_seq32 E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32 | [m3ed_semantic_ucity_small_loop_sequence_retention] warmup from sequence start | 入力 634/7,829 | 現在工程の残り約0.15時間、12/13 14:41 JST目安（同工程の実測、後工程は別）
+[m3ed_semantic_rittenhouse_sequence_retention] GPU 1 | car_urban_day_rittenhouse | E1_b12_skip_seq32 E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32 | [m3ed_semantic_rittenhouse_sequence_retention] warmup from sequence start | 入力 925/7,269 | 現在工程の残り約0.10時間、12/13 14:38 JST目安（同工程の実測、後工程は別）
+[m3ed_semantic_ucity_small_loop_sequence_retention] GPU 0 | car_urban_day_ucity_small_loop | E1_b12_skip_seq32 E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32 | [m3ed_semantic_ucity_small_loop_sequence_retention] warmup from sequence start | 入力 956/7,829 | 現在工程の残り約0.14時間、12/13 14:41 JST目安（同工程の実測、後工程は別）
+[m3ed_semantic_rittenhouse_sequence_retention] GPU 1 | car_urban_day_rittenhouse | E1_b12_skip_seq32 E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32 | [m3ed_semantic_rittenhouse_sequence_retention] warmup from sequence start | 入力 1,390/7,269 | 現在工程の残り約0.09時間、12/13 14:38 JST目安（同工程の実測、後工程は別）
+[m3ed_semantic_ucity_small_loop_sequence_retention] GPU 0 | car_urban_day_ucity_small_loop | E1_b12_skip_seq32 E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32 | [m3ed_semantic_ucity_small_loop_sequence_retention] warmup from sequence start | 入力 1,276/7,829 | 現在工程の残り約0.13時間、12/13 14:41 JST目安（同工程の実測、後工程は別）
+[m3ed_semantic_rittenhouse_sequence_retention] GPU 1 | car_urban_day_rittenhouse | E1_b12_skip_seq32 E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32 | [m3ed_semantic_rittenhouse_sequence_retention] warmup from sequence start | 入力 1,854/7,269 | 現在工程の残り約0.08時間、12/13 14:38 JST目安（同工程の実測、後工程は別）
+[m3ed_semantic_ucity_small_loop_sequence_retention] GPU 0 | car_urban_day_ucity_small_loop | E1_b12_skip_seq32 E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32 | [m3ed_semantic_ucity_small_loop_sequence_retention] warmup from sequence start | 入力 1,600/7,829 | 現在工程の残り約0.12時間、12/13 14:41 JST目安（同工程の実測、後工程は別）
+[m3ed_semantic_rittenhouse_sequence_retention] GPU 1 | car_urban_day_rittenhouse | E1_b12_skip_seq32 E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32 | [m3ed_semantic_rittenhouse_sequence_retention] warmup from sequence start | 入力 2,314/7,269 | 現在工程の残り約0.07時間、12/13 14:38 JST目安（同工程の実測、後工程は別）
+[m3ed_semantic_ucity_small_loop_sequence_retention] GPU 0 | car_urban_day_ucity_small_loop | E1_b12_skip_seq32 E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32 | [m3ed_semantic_ucity_small_loop_sequence_retention] warmup from sequence start | 入力 1,919/7,829 | 現在工程の残り約0.11時間、12/13 14:41 JST目安（同工程の実測、後工程は別）
+[m3ed_semantic_rittenhouse_sequence_retention] GPU 1 | car_urban_day_rittenhouse | E1_b12_skip_seq32 E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32 | [m3ed_semantic_rittenhouse_sequence_retention] warmup from sequence start | 入力 2,776/7,269 | 現在工程の残り約0.06時間、12/13 14:38 JST目安（同工程の実測、後工程は別）
+[m3ed_semantic_ucity_small_loop_sequence_retention] GPU 0 | car_urban_day_ucity_small_loop | E1_b12_skip_seq32 E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32 | [m3ed_semantic_ucity_small_loop_sequence_retention] warmup from sequence start | 入力 2,243/7,829 | 現在工程の残り約0.11時間、12/13 14:41 JST目安（同工程の実測、後工程は別）
+[m3ed_semantic_rittenhouse_sequence_retention] GPU 1 | car_urban_day_rittenhouse | E1_b12_skip_seq32 E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32 | [m3ed_semantic_rittenhouse_sequence_retention] warmup from sequence start | 入力 3,252/7,269 | 現在工程の残り約0.05時間、12/13 14:38 JST目安（同工程の実測、後工程は別）
+[m3ed_semantic_ucity_small_loop_sequence_retention] GPU 0 | car_urban_day_ucity_small_loop | E1_b12_skip_seq32 E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32 | [m3ed_semantic_ucity_small_loop_sequence_retention] warmup from sequence start | 入力 2,565/7,829 | 現在工程の残り約0.10時間、12/13 14:41 JST目安（同工程の実測、後工程は別）
+[m3ed_semantic_rittenhouse_sequence_retention] GPU 1 | car_urban_day_rittenhouse | E1_b12_skip_seq32 E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32 | [m3ed_semantic_rittenhouse_sequence_retention] warmup from sequence start | 入力 3,761/7,269 | 現在工程の残り約0.04時間、12/13 14:38 JST目安（同工程の実測、後工程は別）
+[m3ed_semantic_ucity_small_loop_sequence_retention] GPU 0 | car_urban_day_ucity_small_loop | E1_b12_skip_seq32 E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32 | [m3ed_semantic_ucity_small_loop_sequence_retention] warmup from sequence start | 入力 2,889/7,829 | 現在工程の残り約0.09時間、12/13 14:41 JST目安（同工程の実測、後工程は別）
+[m3ed_semantic_rittenhouse_sequence_retention] GPU 1 | car_urban_day_rittenhouse | E1_b12_skip_seq32 E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32 | [m3ed_semantic_rittenhouse_sequence_retention] warmup from sequence start | 入力 4,275/7,269 | 現在工程の残り約0.03時間、12/13 14:37 JST目安（同工程の実測、後工程は別）
+[m3ed_semantic_ucity_small_loop_sequence_retention] GPU 0 | car_urban_day_ucity_small_loop | E1_b12_skip_seq32 E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32 | [m3ed_semantic_ucity_small_loop_sequence_retention] warmup from sequence start | 入力 3,212/7,829 | 現在工程の残り約0.08時間、12/13 14:41 JST目安（同工程の実測、後工程は別）
+[m3ed_semantic_rittenhouse_sequence_retention] GPU 1 | car_urban_day_rittenhouse | E1_b12_skip_seq32 E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32 | [m3ed_semantic_rittenhouse_sequence_retention] warmup from sequence start | 入力 4,791/7,269 | 現在工程の残り約0.03時間、12/13 14:37 JST目安（同工程の実測、後工程は別）
+[m3ed_semantic_ucity_small_loop_sequence_retention] GPU 0 | car_urban_day_ucity_small_loop | E1_b12_skip_seq32 E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32 | [m3ed_semantic_ucity_small_loop_sequence_retention] warmup from sequence start | 入力 3,531/7,829 | 現在工程の残り約0.07時間、12/13 14:41 JST目安（同工程の実測、後工程は別）
+[m3ed_semantic_rittenhouse_sequence_retention] GPU 1 | car_urban_day_rittenhouse | E1_b12_skip_seq32 E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32 | [m3ed_semantic_rittenhouse_sequence_retention] warmup from sequence start | 入力 5,301/7,269 | 現在工程の残り約0.02時間、12/13 14:37 JST目安（同工程の実測、後工程は別）
+[m3ed_semantic_ucity_small_loop_sequence_retention] GPU 0 | car_urban_day_ucity_small_loop | E1_b12_skip_seq32 E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32 | [m3ed_semantic_ucity_small_loop_sequence_retention] warmup from sequence start | 入力 3,852/7,829 | 現在工程の残り約0.06時間、12/13 14:41 JST目安（同工程の実測、後工程は別）
+[m3ed_semantic_rittenhouse_sequence_retention] GPU 1 | car_urban_day_rittenhouse | E1_b12_skip_seq32 E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32 | [m3ed_semantic_rittenhouse_sequence_retention] warmup from sequence start | 入力 5,811/7,269 | 現在工程の残り約0.01時間、12/13 14:37 JST目安（同工程の実測、後工程は別）
+[m3ed_semantic_rittenhouse_sequence_retention] GPU 1 | car_urban_day_rittenhouse | E1_b12_skip_seq32 E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32 | evaluating memory policies | log: /home/iASL/Arata_repo/EventState/outputs/sequence_memory_20261213/logs/m3ed_semantic_rittenhouse_sequence_retention.log
+[m3ed_semantic_ucity_small_loop_sequence_retention] GPU 0 | car_urban_day_ucity_small_loop | E1_b12_skip_seq32 E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32 | [m3ed_semantic_ucity_small_loop_sequence_retention] warmup from sequence start | 入力 4,172/7,829 | 現在工程の残り約0.06時間、12/13 14:41 JST目安（同工程の実測、後工程は別）
+[m3ed_semantic_rittenhouse_sequence_retention] GPU 1 | car_urban_day_rittenhouse | E1_b12_skip_seq32 E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32 | [m3ed_semantic_rittenhouse_sequence_retention] evaluating memory policies | 入力 6,269/7,269 | 残り時間を計測中
+[m3ed_semantic_ucity_small_loop_sequence_retention] GPU 0 | car_urban_day_ucity_small_loop | E1_b12_skip_seq32 E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32 | [m3ed_semantic_ucity_small_loop_sequence_retention] warmup from sequence start | 入力 4,493/7,829 | 現在工程の残り約0.05時間、12/13 14:41 JST目安（同工程の実測、後工程は別）
+[m3ed_semantic_rittenhouse_sequence_retention] GPU 1 | car_urban_day_rittenhouse | E1_b12_skip_seq32 E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32 | [m3ed_semantic_rittenhouse_sequence_retention] evaluating memory policies | 入力 6,598/7,269 | 現在工程の残り約0.02時間、12/13 14:39 JST目安（同工程の実測、後工程は別）
+
+===== outputs/sequence_memory_20261213/logs/m3ed_semantic_rittenhouse_sequence_retention.log =====
+[m3ed_semantic_rittenhouse_sequence_retention] loading frozen T32 and heads | 入力 0/7,269 | 残り時間を計測中
+Using cache found in /home/iASL/.cache/torch/hub/facebookresearch_dinov3_adc254450203739c8149213a7a69d8d905b4fcfa
+[m3ed_semantic_rittenhouse_sequence_retention] warmup from sequence start | 入力 1/7,269 | 残り時間を計測中
+[m3ed_semantic_rittenhouse_sequence_retention] warmup from sequence start | 入力 462/7,269 | 現在工程の残り約0.11時間、12/13 14:38 JST目安（同工程の実測、後工程は別）
+[m3ed_semantic_rittenhouse_sequence_retention] warmup from sequence start | 入力 925/7,269 | 現在工程の残り約0.10時間、12/13 14:38 JST目安（同工程の実測、後工程は別）
+[m3ed_semantic_rittenhouse_sequence_retention] warmup from sequence start | 入力 1,390/7,269 | 現在工程の残り約0.09時間、12/13 14:38 JST目安（同工程の実測、後工程は別）
+[m3ed_semantic_rittenhouse_sequence_retention] warmup from sequence start | 入力 1,854/7,269 | 現在工程の残り約0.08時間、12/13 14:38 JST目安（同工程の実測、後工程は別）
+[m3ed_semantic_rittenhouse_sequence_retention] warmup from sequence start | 入力 2,314/7,269 | 現在工程の残り約0.07時間、12/13 14:38 JST目安（同工程の実測、後工程は別）
+[m3ed_semantic_rittenhouse_sequence_retention] warmup from sequence start | 入力 2,776/7,269 | 現在工程の残り約0.06時間、12/13 14:38 JST目安（同工程の実測、後工程は別）
+[m3ed_semantic_rittenhouse_sequence_retention] warmup from sequence start | 入力 3,252/7,269 | 現在工程の残り約0.05時間、12/13 14:38 JST目安（同工程の実測、後工程は別）
+[m3ed_semantic_rittenhouse_sequence_retention] warmup from sequence start | 入力 3,761/7,269 | 現在工程の残り約0.04時間、12/13 14:38 JST目安（同工程の実測、後工程は別）
+[m3ed_semantic_rittenhouse_sequence_retention] warmup from sequence start | 入力 4,275/7,269 | 現在工程の残り約0.03時間、12/13 14:37 JST目安（同工程の実測、後工程は別）
+[m3ed_semantic_rittenhouse_sequence_retention] warmup from sequence start | 入力 4,791/7,269 | 現在工程の残り約0.03時間、12/13 14:37 JST目安（同工程の実測、後工程は別）
+[m3ed_semantic_rittenhouse_sequence_retention] warmup from sequence start | 入力 5,301/7,269 | 現在工程の残り約0.02時間、12/13 14:37 JST目安（同工程の実測、後工程は別）
+[m3ed_semantic_rittenhouse_sequence_retention] warmup from sequence start | 入力 5,811/7,269 | 現在工程の残り約0.01時間、12/13 14:37 JST目安（同工程の実測、後工程は別）
+[m3ed_semantic_rittenhouse_sequence_retention] evaluating memory policies | 入力 6,269/7,269 | 残り時間を計測中
+[m3ed_semantic_rittenhouse_sequence_retention] evaluating memory policies | 入力 6,598/7,269 | 現在工程の残り約0.02時間、12/13 14:39 JST目安（同工程の実測、後工程は別）
+[m3ed_semantic_rittenhouse_sequence_retention] evaluating memory policies | 入力 6,925/7,269 | 現在工程の残り約0.01時間、12/13 14:39 JST目安（同工程の実測、後工程は別）
+
+===== outputs/sequence_memory_20261213/logs/m3ed_semantic_ucity_small_loop_sequence_retention.log =====
+[m3ed_semantic_ucity_small_loop_sequence_retention] loading frozen T32 and heads | 入力 0/7,829 | 残り時間を計測中
+Using cache found in /home/iASL/.cache/torch/hub/facebookresearch_dinov3_adc254450203739c8149213a7a69d8d905b4fcfa
+[m3ed_semantic_ucity_small_loop_sequence_retention] warmup from sequence start | 入力 1/7,829 | 残り時間を計測中
+[m3ed_semantic_ucity_small_loop_sequence_retention] warmup from sequence start | 入力 311/7,829 | 現在工程の残り約0.16時間、12/13 14:41 JST目安（同工程の実測、後工程は別）
+[m3ed_semantic_ucity_small_loop_sequence_retention] warmup from sequence start | 入力 634/7,829 | 現在工程の残り約0.15時間、12/13 14:41 JST目安（同工程の実測、後工程は別）
+[m3ed_semantic_ucity_small_loop_sequence_retention] warmup from sequence start | 入力 956/7,829 | 現在工程の残り約0.14時間、12/13 14:41 JST目安（同工程の実測、後工程は別）
+[m3ed_semantic_ucity_small_loop_sequence_retention] warmup from sequence start | 入力 1,276/7,829 | 現在工程の残り約0.13時間、12/13 14:41 JST目安（同工程の実測、後工程は別）
+[m3ed_semantic_ucity_small_loop_sequence_retention] warmup from sequence start | 入力 1,600/7,829 | 現在工程の残り約0.12時間、12/13 14:41 JST目安（同工程の実測、後工程は別）
+[m3ed_semantic_ucity_small_loop_sequence_retention] warmup from sequence start | 入力 1,919/7,829 | 現在工程の残り約0.11時間、12/13 14:41 JST目安（同工程の実測、後工程は別）
+[m3ed_semantic_ucity_small_loop_sequence_retention] warmup from sequence start | 入力 2,243/7,829 | 現在工程の残り約0.11時間、12/13 14:41 JST目安（同工程の実測、後工程は別）
+[m3ed_semantic_ucity_small_loop_sequence_retention] warmup from sequence start | 入力 2,565/7,829 | 現在工程の残り約0.10時間、12/13 14:41 JST目安（同工程の実測、後工程は別）
+[m3ed_semantic_ucity_small_loop_sequence_retention] warmup from sequence start | 入力 2,889/7,829 | 現在工程の残り約0.09時間、12/13 14:41 JST目安（同工程の実測、後工程は別）
+[m3ed_semantic_ucity_small_loop_sequence_retention] warmup from sequence start | 入力 3,212/7,829 | 現在工程の残り約0.08時間、12/13 14:41 JST目安（同工程の実測、後工程は別）
+[m3ed_semantic_ucity_small_loop_sequence_retention] warmup from sequence start | 入力 3,531/7,829 | 現在工程の残り約0.07時間、12/13 14:41 JST目安（同工程の実測、後工程は別）
+[m3ed_semantic_ucity_small_loop_sequence_retention] warmup from sequence start | 入力 3,852/7,829 | 現在工程の残り約0.06時間、12/13 14:41 JST目安（同工程の実測、後工程は別）
+[m3ed_semantic_ucity_small_loop_sequence_retention] warmup from sequence start | 入力 4,172/7,829 | 現在工程の残り約0.06時間、12/13 14:41 JST目安（同工程の実測、後工程は別）
+[m3ed_semantic_ucity_small_loop_sequence_retention] warmup from sequence start | 入力 4,493/7,829 | 現在工程の残り約0.05時間、12/13 14:41 JST目安（同工程の実測、後工程は別）
+[m3ed_semantic_ucity_small_loop_sequence_retention] warmup from sequence start | 入力 4,811/7,829 | 現在工程の残り約0.04時間、12/13 14:41 JST目安（同工程の実測、後工程は別）

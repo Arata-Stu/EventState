@@ -2,6 +2,20 @@
 
 最終更新: 2026-12-13
 
+2026-12-13、ユーザーの依頼に合わせて[D5 学習済みゲートの実装と実行手順](sequence_memory.md)を確認した。まず `tools.train_sequence_memory --max-frames-per-sequence 32` で3系列96窓・6更新を確認し、次に初期状態から共通train3を1 epoch学習する。学習対象は読み書きを決める小型ネットワークで、既存のE1 Encoder＋LSTM（h蒸留）・T32と射影器、Semantic headは固定する。本学習後は `tools.eval_sequence_memory --event-only --controller outputs/sequence_memory_train_20261213/controller.pt` でD1・D2と比較する。実行手順の提示までで、D5の学習・評価は未起動。
+
+2026-12-13、§151の提案Dの `outputs/sequence_memory_20261213/comparison.txt` を受領し、台帳§153と[全82表示値](evaluation_records/20261213_sequence_memory_results_received.json)に保存した。`E1_b12_skip_seq32` E1 Encoder＋LSTM（h蒸留）・seed 0、M3ED共通train3／公開val2の既知2区間。学習済みモデルを固定し2 GPUで計15,098窓を再生、2,517窓を集計、追加学習0回。D1 既存LSTMからD2 局所活動選択で全画面Q1車IoUがUCity 26.059→42.198%、Rittenhouse 39.014→45.906%に改善した。D3 RGB教師との類似度選択は73.417%／56.421%。UCity固定ROIでD3の5〜20秒再現率100.000%、40秒以降のQ1偽陽性率20.825%、回復時0.038%。D3・D4は推論時にRGB教師を使う。次の候補はD5のイベントのみでの再現性をD1・D2と比較し、必要に応じ低活動開始時に保存内容を揃える診断で上書きの影響を分けること。今回D5学習・新たな評価は起動していない。
+
+2026-12-13、提案DのUCity・Rittenhouse診断評価について[親の完了行](evaluation_records/20261213_sequence_memory_completed_received.txt)を受領し、台帳§151に追記した。出力は `/home/iASL/Arata_repo/EventState/outputs/sequence_memory_20261213/summary.json`。D0〜D4（D0hを含む）は完了し、再起動不要。D5の学習はこの起動には含まれない。SSH認証が通らず数値は未取得。次は同じディレクトリの `comparison.txt` でUCity固定車体ROIの5〜20秒の車再現率、40秒以降と回復時の車偽陽性率、過去特徴の寄与を確認する。
+
+2026-12-13、指定されたDepthの4ジョブ結果を受領し台帳§152／全150表示値のreceiptへ保存。`outputs/stage2_skip_placement_depth_20261211/summary.json`、seed0・凍結99,999更新Stage1／DPT50epoch、DSEC公開val4・M3ED公開val2（条件は現行手順との対応、元hash未受領）。4段skipは同配置スキップなしより全活動群・両MAEで改善し、全体画素集計はDSEC3.1025→2.3949 m、M3ED5.1697→3.6881 m。従来12層後1個E1比ではDSEC全体−0.0509 m、M3ED全体+0.0100 m／フレーム平均−0.2844 m。Q1はDSEC2.1963→2.0912 m、M3ED5.1193→4.5726 m（約10.7%減）。従来E1比のM3ED Q2〜Q5は悪化。12層後1個skipは両データセット・全群・両MAEで悪化した。DSEC視差は従来E1 1.8708→4段skip1.8435 px。親成功印／元JSON・support・実モデルhashは未受領。Depthの同head keep/resetは未評価で、長期記憶への帰属は未確定。次の候補は4段skipのDepth keep/resetを同headで分離する診断だが、まだ起動・実装を依頼されていない。教師色順の留保は継続。
+
+2026-12-13、ユーザーが今回確認したい出力を `/home/iASL/Arata_repo/EventState/outputs/stage2_skip_placement_depth_20261211` と明示。優先対象はDSEC・M3EDの12層後1個／4段スキップのDepth head計4件と配置を揃えたスキップなし対照。これまで追っていた `sequence_memory_20261213` は別の診断評価で、その進捗をDepthの完了状態として扱わない。Depthの親 `_SUCCESS` とトップレベルに4ジョブを持つ `summary.json` の `comparison_to_no_skip` を読み、全体・Q1〜Q5の画素集計／フレーム平均MAE、DSEC視差MAEを回収する。今回まだDepthの完了印・数値は未受領。結果表示で学習・評価を再起動しない。
+
+2026-12-13、提案Dの最新追跡ログではRittenhouse（GPU1）が7,269/7,269入力を終えてworker完了。UCity（GPU0）は履歴再生6,313窓を終え、評価区間に入り6,314/7,829入力まで進んだ。台帳§151へ追記し受領抜粋を保存。表示範囲に例外なし。UCityの後続評価は残り1,515窓で、先のRittenhouse評価実測10.92窓/sを暫定適用するとログ時点から約2.3分、12/13 14:43〜14:44 JST目安（残る評価workerは1本、UCity自身の評価速度と最終照合時間は未計測）。親完了印・集計・精度値はまだ未受領。再起動不要で同名親ログを追い、親成功後にcomparison.txtを回収する。D0〜D4の診断評価であり、D5学習は今回のコマンドに含まれない。CPU12件通過、親PID4908・UCity PID5023・Rittenhouse PID5028は先の受領ログによる。
+
+2026-12-13、提案Dの保存結果を探したユーザー出力を受領。`outputs/sequence_memory_20261213/` は存在するが、親 `_SUCCESS` と `summary.json`、`comparison.txt` は未生成。台帳§151に記録した。この出力だけでは実行中・GPU待機・途中停止を区別できず、精度結果とD5学習・評価の完了は未確認。次は同名の親 `.log`、`logs/` 直下の系列別workerログとstatus、実行プロセスを読み取り、停止していれば根本例外を確認する。既存フォルダーを削除したり評価を重複起動したりしない。直下のSSH不可・実GPU未実施は実装時点のこちら側の確認範囲。
+
 2026-12-13、ユーザー依頼で[提案Dの比較評価とゲート学習](sequence_memory.md)を実装。`E1_b12_skip_seq32` E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32を凍結し、D0 現在窓z、D0h 毎窓リセットh、D1 既存LSTM、D2 局所活動選択、D3 現在の教師との類似度で選択、D4 保存時からの教師変化で選択を同一時刻で評価する。D3・D4はRGB教師を使う診断。D5 学習済みゲートはM3ED共通train 3系列で読み書きを学習し、イベントのみで推論する。まずサーバー同期後に `env/bin/python -m tools.eval_sequence_memory --follow --gpus 0,1,2` で公開valのUCity・Rittenhouseを最大2 GPU並列で再生し、`outputs/sequence_memory_20261213/comparison.txt` の固定車体ROI 5〜20秒の車再現率と後半・回復の偽陽性率を確認する。次はD5の32窓動作確認、全系列学習、イベントのみの評価。固定パッチでの検証であり物体IDは追わない。教師の色順は未確定。sig-gpu5のSSH認証が通らず、サーバーでのTorchテスト・実データ評価・学習は未実施。
 
 2026-12-13、[低活動と遮蔽下の物体追跡の文献調査・実験案](event_silence_object_permanence.md)を追加。台帳§150に§126の保存画素の再集計を記録した。`E1_b12_skip_seq32` E1 Encoder＋LSTM（h蒸留）・T32、seed 0、M3ED共通train3／公開val2のUCity事後選択ROIで、開始時のz車予測を現在のzに重ね続けると5〜20秒の再現率は4.181→81.944%、回復時の偽陽性率も0.006→81.944%。時刻指定の後処理で、§149の自動追跡とは異なる。次の候補は同じ前方車マスクから保持・位置更新・部分的な出力停止を順に比較し、次に停止／移動済みの履歴に同一の無発火入力を続けて記憶利用を検査すること。新しいモデルの採用は未決定。学習・推論・既存ジョブの変更なし。

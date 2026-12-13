@@ -1,0 +1,202 @@
+{
+  "received_date_jst": "2026-12-13",
+  "source": "/home/iASL/Arata_repo/EventState/outputs/sequence_memory_20261213/comparison.txt",
+  "summary_path": "/home/iASL/Arata_repo/EventState/outputs/sequence_memory_20261213/summary.json",
+  "provenance": "User-supplied rounded comparison table. Launch log SHA-256 of source plan matches archived plan. No raw summary, counts or per-window results supplied for this run.",
+  "condition": "E1_b12_skip_seq32",
+  "condition_label": "E1 Encoder＋LSTM（h蒸留）・12層後スキップ・T32",
+  "labels": {
+    "D0": "現在窓z・z専用head",
+    "D0h": "現在窓h・毎窓リセット",
+    "D1": "既存LSTM・履歴保持",
+    "D2": "局所活動で選択",
+    "D3": "現在の教師との類似度で選択（Oracle）",
+    "D4": "保存時からの教師変化で選択（Oracle）"
+  },
+  "source_plan_sha256": "fde9bfbf2c42badc46ad5ee2cb49ee97861c36a1f1c642ea6d5851424b2d8824",
+  "source_archive": "20261209_sequence_retention_plan_received.json",
+  "seed": 0,
+  "split": "m3ed_semantic_common_v1",
+  "train": [
+    "car_urban_day_penno_big_loop",
+    "car_urban_day_penno_small_loop",
+    "car_urban_day_city_hall"
+  ],
+  "validation": [
+    "car_urban_day_rittenhouse",
+    "car_urban_day_ucity_small_loop"
+  ],
+  "prior_stage1": {
+    "initial_step": 99999,
+    "additional_t32_training": {
+      "input_frames_seen": 640064,
+      "optimizer_attempts": 10001,
+      "optimizer_skips": 1,
+      "successful_updates": 10000,
+      "world_size": 1
+    }
+  },
+  "run": {
+    "optimizer_updates": 0,
+    "teacher_source": "auto",
+    "occupancy": 0.01,
+    "stability": 0.95,
+    "teacher_assisted": [
+      "D3",
+      "D4"
+    ],
+    "reseed_onset": false
+  },
+  "interpretation": "All values except teacher cosine are percentages. FPR denominator is reference non-car pixels in that interval. Dashes denote fields absent from the comparison. Fixed ROI selected post hoc, InternImage pseudo-labels, no instance correspondence.",
+  "episodes": {
+    "car_urban_day_ucity_small_loop": {
+      "warmup_frames": 6313,
+      "evaluated_interval_frames": 1516,
+      "q1_frames": 1266,
+      "hold_and_fpr_scope": "fixed_car_roi",
+      "roi_xyxy": [
+        330,
+        245,
+        390,
+        305
+      ],
+      "hold_s": "(5,20]",
+      "late_s": "(40,50.64]",
+      "recovery_s": "(50.64,55.60]",
+      "metrics": {
+        "D0": {
+          "image_q1_miou_pct": 23.687,
+          "image_q1_car_iou_pct": 26.374,
+          "hold_car_recall_pct": 4.181,
+          "hold_car_to_road_pct": 95.819,
+          "hold_past_weight_pct": null,
+          "hold_teacher_cosine": null,
+          "late_car_fpr_pct": 8.761,
+          "recovery_car_fpr_pct": 0.006
+        },
+        "D0h": {
+          "image_q1_miou_pct": 21.66,
+          "image_q1_car_iou_pct": 26.247,
+          "hold_car_recall_pct": 4.72,
+          "hold_car_to_road_pct": 95.28,
+          "hold_past_weight_pct": null,
+          "hold_teacher_cosine": 0.505,
+          "late_car_fpr_pct": 10.818,
+          "recovery_car_fpr_pct": 0.022
+        },
+        "D1": {
+          "image_q1_miou_pct": 22.93,
+          "image_q1_car_iou_pct": 26.059,
+          "hold_car_recall_pct": 1.621,
+          "hold_car_to_road_pct": 98.379,
+          "hold_past_weight_pct": null,
+          "hold_teacher_cosine": 0.4753,
+          "late_car_fpr_pct": 5.372,
+          "recovery_car_fpr_pct": 0.017
+        },
+        "D2": {
+          "image_q1_miou_pct": 25.947,
+          "image_q1_car_iou_pct": 42.198,
+          "hold_car_recall_pct": 27.422,
+          "hold_car_to_road_pct": 72.578,
+          "hold_past_weight_pct": 99.287,
+          "hold_teacher_cosine": 0.6169,
+          "late_car_fpr_pct": 10.52,
+          "recovery_car_fpr_pct": 0.009
+        },
+        "D3": {
+          "image_q1_miou_pct": 42.104,
+          "image_q1_car_iou_pct": 73.417,
+          "hold_car_recall_pct": 100.0,
+          "hold_car_to_road_pct": 0.0,
+          "hold_past_weight_pct": 100.0,
+          "hold_teacher_cosine": 0.9315,
+          "late_car_fpr_pct": 20.825,
+          "recovery_car_fpr_pct": 0.038
+        },
+        "D4": {
+          "image_q1_miou_pct": 30.644,
+          "image_q1_car_iou_pct": 54.815,
+          "hold_car_recall_pct": 94.861,
+          "hold_car_to_road_pct": 5.139,
+          "hold_past_weight_pct": 100.0,
+          "hold_teacher_cosine": 0.8638,
+          "late_car_fpr_pct": 18.561,
+          "recovery_car_fpr_pct": 0.031
+        }
+      }
+    },
+    "car_urban_day_rittenhouse": {
+      "warmup_frames": 6268,
+      "evaluated_interval_frames": 1001,
+      "q1_frames": 751,
+      "hold_and_fpr_scope": "image",
+      "roi_xyxy": null,
+      "hold_s": "(5,20]",
+      "late_s": null,
+      "recovery_s": "(30.04,35.00]",
+      "metrics": {
+        "D0": {
+          "image_q1_miou_pct": 29.074,
+          "image_q1_car_iou_pct": 39.114,
+          "hold_car_recall_pct": 67.761,
+          "hold_car_to_road_pct": 3.485,
+          "hold_past_weight_pct": null,
+          "hold_teacher_cosine": null,
+          "late_car_fpr_pct": null,
+          "recovery_car_fpr_pct": 0.519
+        },
+        "D0h": {
+          "image_q1_miou_pct": 27.234,
+          "image_q1_car_iou_pct": 37.794,
+          "hold_car_recall_pct": 67.846,
+          "hold_car_to_road_pct": 2.261,
+          "hold_past_weight_pct": null,
+          "hold_teacher_cosine": 0.81,
+          "late_car_fpr_pct": null,
+          "recovery_car_fpr_pct": 0.623
+        },
+        "D1": {
+          "image_q1_miou_pct": 28.786,
+          "image_q1_car_iou_pct": 39.014,
+          "hold_car_recall_pct": 65.236,
+          "hold_car_to_road_pct": 4.451,
+          "hold_past_weight_pct": null,
+          "hold_teacher_cosine": 0.7881,
+          "late_car_fpr_pct": null,
+          "recovery_car_fpr_pct": 0.558
+        },
+        "D2": {
+          "image_q1_miou_pct": 32.838,
+          "image_q1_car_iou_pct": 45.906,
+          "hold_car_recall_pct": 68.417,
+          "hold_car_to_road_pct": 2.175,
+          "hold_past_weight_pct": 86.642,
+          "hold_teacher_cosine": 0.8303,
+          "late_car_fpr_pct": null,
+          "recovery_car_fpr_pct": 0.625
+        },
+        "D3": {
+          "image_q1_miou_pct": 45.176,
+          "image_q1_car_iou_pct": 56.421,
+          "hold_car_recall_pct": 80.291,
+          "hold_car_to_road_pct": 1.787,
+          "hold_past_weight_pct": 94.365,
+          "hold_teacher_cosine": 0.895,
+          "late_car_fpr_pct": null,
+          "recovery_car_fpr_pct": 0.48
+        },
+        "D4": {
+          "image_q1_miou_pct": 36.422,
+          "image_q1_car_iou_pct": 43.963,
+          "hold_car_recall_pct": 67.568,
+          "hold_car_to_road_pct": 2.131,
+          "hold_past_weight_pct": 97.897,
+          "hold_teacher_cosine": 0.8618,
+          "late_car_fpr_pct": null,
+          "recovery_car_fpr_pct": 0.668
+        }
+      }
+    }
+  }
+}
