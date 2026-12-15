@@ -14,6 +14,8 @@ sys.path.insert(0, str(ROOT))
 from event_state.activity_quantiles import ActivityIndex
 from event_state.dense.common_protocol import load_common
 from event_state.dense.protocol import sha256_file
+from event_state.evaluation.d5_video import render, video_files, publish_review
+from event_state.evaluation.placement_feature_panels import select_panel_font
 from event_state.evaluation.sequence_memory import LABELS, MemoryBackend, policies, validate_thresholds
 from event_state.evaluation.sequence_memory_metrics import evaluate, summary_lines
 from event_state.evaluation.sequence_memory_teacher import MemoryTeacher, TEACHER_SOURCES
@@ -69,11 +71,22 @@ def describe(args, plan):
     backbone = plan["models"][CONDITION]["h"]["backbone_sha256"]
     controller = controller_info(args.controller, digest, backbone)
     names = policies(event_only=args.event_only, learned=controller is not None)
-    return dict(study=STUDY, condition=CONDITION, condition_label=CONDITION_LABEL, backbone_sha256=backbone,
+    identity = dict(study=STUDY, condition=CONDITION, condition_label=CONDITION_LABEL, backbone_sha256=backbone,
                 source_plan=str(args.source_plan), source_plan_sha256=digest, reseed_onset=args.reseed_onset,
                 occupancy=args.occupancy, stability=args.stability, controller=controller,
                 teacher_source=None if args.event_only else args.teacher_source, policies=list(names),
                 labels={k: LABELS[k] for k in names})
+    if args.d5_video:
+        font = select_panel_font(None)
+        identity["video"] = dict(rgb_order=args.rgb_order, font=str(font) if font else None)
+    return identity
+
+
+def artifact_hashes(folder, scene, identity):
+    files = ["frames.csv", "metrics.json"]
+    if "video" in identity:
+        files.extend(video_files(scene))
+    return {name: sha256_file(folder / name) for name in files}
 
 
 def run_worker(args):
@@ -104,8 +117,12 @@ def run_worker(args):
         backend.configure(teacher=teacher, controller=controller, occupancy=args.occupancy,
             stability=args.stability, reseed_us=scene["q1_start_us"] if args.reseed_onset else None,
             roi=UCITY_ROI if scene["sequence"] == UCITY else None)
-        with (staging / "frames.csv").open("x", newline="", encoding="utf-8") as stream:
-            scopes = evaluate(scene, backend, activity, progress, csv.writer(stream))
+        if args.d5_video:
+            scopes = render(scene, staging, backend, activity, identity["video"], args.worker_status)
+            progress.completed = progress.total
+        else:
+            with (staging / "frames.csv").open("x", newline="", encoding="utf-8") as stream:
+                scopes = evaluate(scene, backend, activity, progress, csv.writer(stream))
         progress.report("checking inputs and saving metrics", force=True)
         if teacher is not None:
             teacher.verify()
@@ -115,7 +132,7 @@ def run_worker(args):
         backend.close()
     if describe(args, plan) != identity or output.exists():
         raise ValueError("Plan, controller or output changed during evaluation")
-    files = {name: sha256_file(staging / name) for name in ("frames.csv", "metrics.json")}
+    files = artifact_hashes(staging, scene, identity)
     (staging / "_SUCCESS").write_text("All memory policies evaluated on the same inputs.\n")
     staging.rename(output)
     save(args.worker_result, dict(scene=scene["id"], files=files))
@@ -124,7 +141,7 @@ def run_worker(args):
 
 def collect(output, scene, identity, result):
     if (result["scene"] != scene["id"] or not (output / "_SUCCESS").is_file()
-            or result["files"] != {f: sha256_file(output / f) for f in ("frames.csv", "metrics.json")}):
+            or result["files"] != artifact_hashes(output, scene, identity)):
         raise ValueError(f"Incomplete or inconsistent GPU result: {output}")
     report = read(output / "metrics.json")
     model, teacher = report["models"], report["teacher"]
@@ -152,7 +169,10 @@ def options(args, output):
     values = ["--source-plan", str(args.source_plan), "--output", str(output),
               "--occupancy", str(args.occupancy), "--stability", str(args.stability),
               "--gpus", ",".join(args.gpus)]
-    values += ["--event-only"] if args.event_only else ["--teacher-source", args.teacher_source]
+    if args.d5_video:
+        values += ["--d5-video", "--rgb-order", args.rgb_order]
+    else:
+        values += ["--event-only"] if args.event_only else ["--teacher-source", args.teacher_source]
     if args.controller:
         values += ["--controller", str(args.controller)]
     if args.reseed_onset:
@@ -199,8 +219,13 @@ def execute(args):
         name = scene["id"]
         completed[name] = collect(args.output / name, scene, identity, results[name])
         lines += [scene["sequence"], *summary_lines(completed[name]["scopes"], identity["labels"])]
-    save(args.output / "summary.json", dict(identity, episodes=completed))
     text = "\n".join(lines)
+    report = dict(identity, episodes=completed)
+    if args.d5_video:
+        prior = ROOT / "outputs/sequence_memory_20261213_event_with_controller"
+        report["comparison_check"] = publish_review(args.output, plan["scenes"], identity, prior, text)
+        print(f"動画・各時刻の指標 | {args.output / 'index.html'}", flush=True)
+    save(args.output / "summary.json", report)
     (args.output / "comparison.txt").write_text(text + "\n", encoding="utf-8")
     (args.output / "_SUCCESS").write_text("Both memory episodes verified.\n")
     print(text, flush=True)
@@ -218,6 +243,10 @@ def main(argv=None):
     parser.add_argument("--gpus", type=parse_gpus, default=parse_gpus("0,1,2"))
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--event-only", action="store_true", help="Omit RGB teachers, D3 and D4")
+    source.add_argument("--d5-video", action="store_true",
+                        help="Replay the trained event-only D5 gate and save synchronized Semantic videos")
+    parser.add_argument("--rgb-order", choices=("stored", "swap-rb"), default="swap-rb",
+                        help="Reference display only, never fed into D5")
     source.add_argument("--teacher-source", choices=TEACHER_SOURCES, default="auto")
     parser.add_argument("--controller", type=Path, help="Add D5 with a completed train3 controller.pt")
     parser.add_argument("--occupancy", type=float, default=.01, help="D2 active pixel fraction")
@@ -228,6 +257,12 @@ def main(argv=None):
     parser.add_argument("--worker-status", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("--worker-result", type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
+    if args.d5_video:
+        if args.reseed_onset or args.occupancy != .01:
+            parser.error("--d5-video uses the original continuous replay with D2 occupancy 0.01")
+        args.event_only = True
+        args.controller = args.controller or ROOT / "outputs/sequence_memory_train_20261213/controller.pt"
+        args.output = args.output or ROOT / "outputs/d5_video_20261215"
     validate_thresholds(args.occupancy, args.stability)
     suffix = ("_event" if args.event_only else "") + ("_with_controller" if args.controller else "")
     suffix += "_onset" if args.reseed_onset else ""
@@ -244,6 +279,8 @@ def main(argv=None):
             print(f"D4 保存時との類似度 {args.stability} | RGB教師 {args.teacher_source}")
         if args.controller:
             print(f"D5 ゲート {args.controller}")
+        if args.d5_video:
+            print(f"追加学習なし | RGB表示 {args.rgb_order} | {args.output / 'index.html'}")
         print(f"Source plan: {args.source_plan}\nOutput: {args.output}")
     elif args.follow:
         return launch_and_follow([sys.executable, "-u", "-m", "tools.eval_sequence_memory",
@@ -251,8 +288,14 @@ def main(argv=None):
     elif args.worker:
         run_worker(args)
     else:
-        _run([sys.executable, "-m", "pytest", "-q", "tests/test_selective_memory_server.py",
-              "tests/test_sequence_memory_metrics_server.py", "tests/test_sequence_memory_teacher_server.py"],
+        tests = ["tests/test_selective_memory_server.py", "tests/test_sequence_memory_metrics_server.py",
+                 "tests/test_sequence_memory_teacher_server.py"]
+        if args.d5_video:
+            from event_state.evaluation.comparison_timing import ffmpeg_executable
+            print(f"D5動画のCPU事前検査 | {ffmpeg_executable()}", flush=True)
+            tests += ["tests/test_d5_video_panels_server.py", "tests/test_d5_video_server.py",
+                      "tests/test_d5_video_stdlib.py"]
+        _run([sys.executable, "-m", "pytest", "-q", *tests],
              env={**os.environ, "CUDA_VISIBLE_DEVICES": ""})
         execute(args)
     return 0

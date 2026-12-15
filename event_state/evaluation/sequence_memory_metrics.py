@@ -1,7 +1,7 @@
 """Matched memory policies on the archived M3ED clock, without instance tracking."""
 from __future__ import annotations
 
-from collections import defaultdict
+from collections import defaultdict, deque
 from itertools import islice
 import math
 
@@ -79,7 +79,20 @@ def _report(accumulator, diagnostics, fields):
     return report
 
 
-def evaluate(scene, backend, activity, progress, table):
+def evaluate(scene, backend, activity, progress, table, *, render_d5=None):
+    """Use one pass for both scoring and optional D5 video. No mask archive is required."""
+    reports = {}
+    frames = _score(scene, backend, activity, progress, table, reports, capture=render_d5 is not None)
+    if render_d5 is None:
+        deque(frames, maxlen=0)  # Exhaust the replay without retaining any frames.
+    else:
+        render_d5(frames)
+    if not reports:
+        raise ValueError("D5 video did not consume the entire scored replay")
+    return reports
+
+
+def _score(scene, backend, activity, progress, table, reports, *, capture):
     """Replay all inputs from sequence start. Only the archived display interval is scored."""
     from event_state.dense.source import prepared_frames
 
@@ -109,7 +122,10 @@ def evaluate(scene, backend, activity, progress, table):
         display = index > warmup
         if display and stamp != stamps[index - warmup - 1]:
             raise ValueError(f"Native display clock changed at {sequence}/{stamp}")
-        step = backend.step(frame, predict=display)
+        if capture and display:
+            step = backend.step(frame, predict=True, d5_maps=True)
+        else:
+            step = backend.step(frame, predict=display)
         if not display:
             continue
         if set(step["predictions"]) != set(policies):
@@ -137,16 +153,17 @@ def evaluate(scene, backend, activity, progress, table):
                 values.extend(stats[policy][field] for field in fields)
         table.writerow([stamp, start, record["elapsed_since_onset_s"], record["phase"],
                         row["event_count"], target is not None, *values])
+        if capture:
+            yield frame, target, predictions, step["d5_maps"]
     if progress.completed != progress.total:
         raise ValueError("Prepared stream ended before the full warmup and episode were consumed")
-    reports = {key: _report(value, diagnostics[key], fields) for key, value in accumulators.items()}
+    reports.update({key: _report(value, diagnostics[key], fields) for key, value in accumulators.items()})
     reports["image"]["diagnostic_region"] = "Full-image patch average"
     if "fixed_car_roi" in reports:
         reports["fixed_car_roi"].update(
             roi_bounds=list(UCITY_ROI),
             diagnostic_region="Patch average weighted by the number of patch pixels within the fixed ROI",
         )
-    return reports
 
 
 def summary_lines(scopes, labels):

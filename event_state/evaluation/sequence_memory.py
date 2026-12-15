@@ -192,7 +192,9 @@ class MemoryBackend(SequenceRetentionBackend):
                 result[scope][key][field] = average
         return result
 
-    def step(self, frame, predict=True):
+    def step(self, frame, predict=True, *, d5_maps=False):
+        if d5_maps and "D5" not in self.policies:
+            raise ValueError("D5 maps require a trained controller")
         with self._torch.inference_mode():
             current, activity, native, grid = self.extract(frame, continuous=True, bare_z=predict)
             if self._timestamp == self.reseed_us:
@@ -210,7 +212,13 @@ class MemoryBackend(SequenceRetentionBackend):
             if self.roi is not None and self.roi_weights is None:
                 self.roi_weights = patch_weights(self.roi, grid,
                     int(self.model.event_encoder.patch_size), self.device)
-            return dict(predictions=masks, **self._diagnostics(outputs, gates, teacher))
+            result = dict(predictions=masks, **self._diagnostics(outputs, gates, teacher))
+            if d5_maps:
+                result["d5_maps"] = {
+                    field: gates["D5"][field].reshape(grid).float().cpu().numpy()
+                    for field in ("past_weight", "write")
+                }
+            return result
 
     def close(self):
         self.memory = None

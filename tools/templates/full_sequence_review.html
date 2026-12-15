@@ -40,6 +40,7 @@ canvas { display: block; width: 100%; height: 100%; }
 #snapshots a { font-size: 11px; }
 #snapshots button[aria-current=true] { border-color: #ffd07b; color: #ffd07b; }
 #memory output { font-size: 13px; }
+#legend output { display: inline-block; min-width: 7ch; text-align: right; }
 @media (max-width: 700px) {
   main { padding: 11px 9px 16px; }
   header, nav { align-items: flex-start; }
@@ -83,12 +84,7 @@ canvas { display: block; width: 100%; height: 100%; }
 <section class="chart-section" aria-labelledby="graph-title">
   <div class="graph-title">
     <h2 id="graph-title"><span id="event-title">イベント発生率 <span class="hint">（百万イベント/秒）</span></span>
-      <select id="metric" aria-label="グラフの指標" hidden>
-        <option value="cos">RGB教師との類似度 cos</option>
-        <option value="delta">Memory前後の変化 Δcos</option>
-        <option value="past">過去の重み</option>
-        <option value="rate">全画面のイベント発生率（百万イベント/秒）</option>
-      </select>
+      <select id="metric" aria-label="グラフの指標" hidden></select>
     </h2>
     <div class="measurements"><strong id="rate" class="number"></strong><span id="count" class="number"></span></div>
   </div>
@@ -148,15 +144,23 @@ function limits() {
 }
 
 const metric = byId("metric");
-const lineColors = {E0: "#91c7ff", E1: "#c2b1ff", M1: "#63e0c4", M2: "#ffc477"};
+const lineColors = {E0: "#91c7ff", E1: "#c2b1ff", M1: "#63e0c4", M2: "#ffc477",
+                    D1: "#91c7ff", D2: "#ffc477", D5: "#63e0c4"};
+const featureMetrics = {cos: "RGB教師との類似度 cos", delta: "Memory前後の変化 Δcos", past: "過去の重み"};
+const d5Metrics = {car_recall: "車の再現率", car_false_positive_rate: "車の偽陽性率", car_IoU: "車のIoU",
+                   past_weight: "過去の重み", write: "書き込み率", age_s: "最後の書き込みからの平均経過時間（秒）"};
+const d5Readouts = [];
 function setupMemory() {
   byId("memory").hidden = !current.memory;
   metric.hidden = !current.memory;
   byId("event-title").hidden = !!current.memory;
   if (!current.memory) return;
-  const scope = byId("scope");
-  scope.options[1].disabled = !current.memory.roi_M1_delta;
-  scope.value = current.memory.roi_M1_delta ? "roi_" : "";
+  const measures = {...(current.d5 ? d5Metrics : featureMetrics), rate: "全画面のイベント発生率（百万イベント/秒）"};
+  options(metric, Object.keys(measures), measures, metric.value);
+  for (const id of ["M1", "M2"]) byId(id).hidden = !!current.d5;
+  const scope = byId("scope"), roi = current.d5 ? current.memory.roi_D5_car_recall : current.memory.roi_M1_delta;
+  scope.options[1].disabled = !roi;
+  scope.value = roi ? "roi_" : "";
   const names = {"before.png": "直前", "onset.png": "Q1開始", "recovery.png": "回復後"};
   byId("snapshots").replaceChildren(...current.snapshots.map(mark => {
     const item = document.createElement("span");
@@ -177,7 +181,12 @@ function updateMemory() {
   if (!current || !current.memory) return;
   const t = (current.timestamps_us[cursor] - current.q1_start_us) / 1e6;
   byId("relative").textContent = "Q1開始 " + (t >= 0 ? "+" : "") + t.toFixed(2) + " 秒";
-  for (const id of ["M1", "M2"]) {
+  for (const {output, values} of d5Readouts) {
+    const value = values[cursor];
+    output.textContent = !Number.isFinite(value) ? "—" :
+        metric.value === "age_s" ? value.toFixed(2) + " 秒" : (100 * value).toFixed(2) + "%";
+  }
+  if (!current.d5) for (const id of ["M1", "M2"]) {
     const key = byId("scope").value + id;
     const delta = current.memory[key + "_delta"][cursor];
     const past = current.memory[key + "_past"][cursor];
@@ -225,6 +234,7 @@ function renderGraph() {
   const mode = current.memory ? metric.value : "rate";
   const series = [], legend = byId("legend");
   legend.replaceChildren();
+  d5Readouts.length = 0;
   let yMin = 0, yMax = 1;
   if (mode === "rate") {
     const peak = current.rates_hz.reduce((maximum, rate) => Math.max(maximum, rate), 0);
@@ -238,10 +248,19 @@ function renderGraph() {
       const label = document.createElement("span");
       label.style.color = lineColors[id];
       label.textContent = "━ " + name;
+      if (current.d5) {
+        const output = document.createElement("output");
+        label.append(" ", output);
+        d5Readouts.push({output, values});
+      }
       legend.append(label);
       series.push({values, color: lineColors[id]});
     }
-    if (mode === "cos") {
+    if (mode === "age_s") {
+      for (const {values} of series) {
+        for (const value of values) if (Number.isFinite(value)) yMax = Math.max(yMax, Math.ceil(value));
+      }
+    } else if (mode === "cos") {
       yMin = Math.floor(Math.min(.9, ...series.map(line => Math.min(...line.values))) * 10) / 10;
     } else if (mode === "delta") {
       yMax = Math.max(.01, ...series.map(line => Math.max(...line.values.map(Math.abs))));
@@ -259,6 +278,7 @@ function renderGraph() {
     const tag = document.createElement("span");
     tag.className = "hint";
     tag.textContent = "網掛けは対象のQ1区間";
+    if (current.d5 && mode !== "rate") tag.textContent += "　各コマの値を表示。算出できない窓は空白";
     legend.append(tag);
     plot.setAttribute("aria-label", metric.selectedOptions[0].textContent + "と再生位置");
   }
@@ -268,7 +288,8 @@ function renderGraph() {
   for (let i = 0; i <= divisions; i++) {
     const rate = yMin + (yMax - yMin) * i / divisions;
     ctx.beginPath(); ctx.moveTo(margin.left, y(rate)); ctx.lineTo(width - margin.right, y(rate)); ctx.stroke();
-    const tick = mode === "rate" ? (rate / 1e6).toFixed(2) : rate.toFixed(mode === "delta" ? 3 : 2);
+    const tick = mode === "rate" ? (rate / 1e6).toFixed(2)
+        : current.d5 && mode !== "age_s" ? Math.round(100 * rate) + "%" : rate.toFixed(mode === "delta" ? 3 : 2);
     ctx.textAlign = "right"; ctx.fillText(tick, margin.left - 6, y(rate) + 4);
   }
   const ticks = width > 550 ? 6 : 3;
@@ -287,6 +308,22 @@ function drawLine(ctx, x, y, rates, color) {
   // Keep the first, last and extrema within each screen pixel in time order.
   // Short peaks and troughs remain visible even for long recordings.
   ctx.beginPath();
+  ctx.strokeStyle = color; ctx.lineWidth = 1.5;
+  if (current.d5 && metric.value !== "rate") {
+    // Each value applies only while its frame is displayed. A missing target
+    // or zero denominator leaves a gap, even between two valid samples.
+    let connected = false;
+    for (let i = 0; i < rates.length; i++) {
+      if (!Number.isFinite(rates[i])) { connected = false; continue; }
+      const top = y(rates[i]);
+      if (connected) ctx.lineTo(x(elapsed(i)), top);
+      else ctx.moveTo(x(elapsed(i)), top);
+      ctx.lineTo(x(i + 1 < rates.length ? elapsed(i + 1) : current.duration_seconds), top);
+      connected = true;
+    }
+    ctx.stroke();
+    return;
+  }
   let first = 0, started = false;
   while (first < rates.length) {
     const column = Math.floor(x(elapsed(first)));
@@ -303,7 +340,7 @@ function drawLine(ctx, x, y, rates, color) {
     first = end;
   }
   ctx.lineTo(x(current.duration_seconds), y(rates[rates.length - 1]));
-  ctx.strokeStyle = color; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.stroke();
 }
 
 function updateFromMedia() {

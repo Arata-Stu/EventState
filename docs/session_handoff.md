@@ -2,6 +2,10 @@
 
 最終更新: 2026-12-15
 
+2026-12-15、[D5の比較動画](sequence_memory.md#4-d5の予測と読み書きを動画で確認する)を追加。ローカルの `outputs/d5_ucity_brief_20261215/D5_UCity_summary.mp4` は既存T32のRGB・GEP・D1・D0に台帳§154の区間集計を添えた60.64秒の動画。1,516窓の表示時刻を照合した。D2・D5は数値だけ。D5の予測・車の誤検出と見逃し・過去の重み・書き込みを映す版は、学習サーバーへ同期後に `env/bin/python -u -m tools.eval_sequence_memory --d5-video --follow --gpus 0,1,2` で生成する。既存D5ゲートを使用し、追加学習なし。出力は `outputs/d5_video_20261215/index.html`。SSH認証が通らずサーバー版の実推論は未実行。
+
+2026-12-15、選択的Memoryの改善が乏しい場合はDepthの未回収条件にGPUを回したいとの意向。[Semanticとの比較と優先案](common_depth_parallel.md#semanticと比較したdepthの未回収条件2026-12-15)を整理した。基本5条件・ConvLSTMは両タスクで受領済み。Patchwise配置はSemantic 28件／Depth 8件、推論時にLSTMを外す4条件は8件／0件。最初の候補は既存の4段スキップと標準E1のDPTを各々固定した履歴保持／毎窓リセットの採点。条件付きの案であり、Memoryの中止やDepthへの切替は未決定。ジョブ起動なし。
+
 2026-12-15、[Stage 1の4条件の特徴可視化](selective_memory_review.md)を実装。M3ED共通train3・seed 0の99,999更新時点で、公開valのUCityとRittenhouseの既存低活動区間を系列先頭から再生する。E0・E1・M1・M2の教師空間での共通PCA、M1・M2の適用前後のΔcos、過去の重みと書き込みを比較する。追加学習は不要。実データでの描画は未実行。次は学習サーバーで `env/bin/python -u tools/render_selective_memory_review.py --follow --gpus 0,1,2` を実行し、`outputs/selective_memory_review_20261215/index.html` でUCityの開始15秒後と45秒後を確認する。固定ROIの特徴の一致から車の同一性やクラス精度は断定しない。
 
 2026-12-15、[選択的MemoryのStage 1集約JSON](evaluation_records/20261215_stage1_selective_memory_full_summary_received.json)を受領し、[台帳§156](experiment_results.md#156-選択的memoryのstage-1最終更新と学習予算2026-12-15受領)に記録。共通train3、seed 0、全4条件99,999成功更新。最後の1バッチの特徴蒸留損失はE0 0.075608、E1 0.063406、M1 0.41585、M2 0.12857。M1の書込BCE 0.78221とクリップ前のEncoder勾配15.585に注目。最終試行の入力一致は未確認。再学習不要。次は§156末尾のコマンドで直近1万更新の保存ログを集計し、同一val入力でMemory前後を比較する。M1にLSTM代替効果があるか、退出後に誤って残るかは未判定。以下の未受領の記述は当時の状況。
