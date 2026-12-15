@@ -1,0 +1,104 @@
+{
+  "m3ed_E1_w1": {
+    "condition": "E1",
+    "label": "Encoder＋LSTM（h蒸留）",
+    "checkpoint": "/home/iASL/Arata_repo/EventState/outputs/stage1_selective_memory_20261214/full/m3ed_E1_w1/checkpoints/step_00099999.pt",
+    "checkpoint_sha256": "30947730085b92aa062cf9a6e1f5e0a08ba26e4eb6ff088bd70f9154d8783e07",
+    "training_summary": {
+      "input_frames_seen": 6402304,
+      "optimizer_attempts": 100036,
+      "optimizer_skips": 37,
+      "successful_updates": 99999,
+      "world_size": 1
+    },
+    "resume": null,
+    "log": "/home/iASL/Arata_repo/EventState/outputs/stage1_selective_memory_20261214/full/logs/dispatch-b6e4ce23a55e4a1ab502bfb123378983/m3ed_E1_w1.train.log",
+    "last_update": {
+      "loss": 0.063406,
+      "h_distill_loss": 0.063406,
+      "h_projected_cosine": 0.97886,
+      "grad_norm/event_encoder": 0.093982,
+      "skip_alpha": -0.86975,
+      "grad_norm/lstm": 0.016612
+    }
+  },
+  "m3ed_M1_w1": {
+    "condition": "M1",
+    "label": "Encoder＋Memory（y蒸留）",
+    "checkpoint": "/home/iASL/Arata_repo/EventState/outputs/stage1_selective_memory_20261214/full/m3ed_M1_w1/checkpoints/step_00099999.pt",
+    "checkpoint_sha256": "f19c41e1fa49f48a6d74def6f6b22bdcfc8f3583563917a7f2f808c3fbd3dc03",
+    "training_summary": {
+      "input_frames_seen": 6403008,
+      "optimizer_attempts": 100047,
+      "optimizer_skips": 48,
+      "successful_updates": 99999,
+      "world_size": 1
+    },
+    "resume": null,
+    "log": "/home/iASL/Arata_repo/EventState/outputs/stage1_selective_memory_20261214/full/logs/dispatch-b6e4ce23a55e4a1ab502bfb123378983/m3ed_M1_w1.train.log",
+    "last_update": {
+      "loss": 1.5191,
+      "y_distill_loss": 0.41585,
+      "y_projected_cosine": 0.86138,
+      "grad_norm/event_encoder": 15.585,
+      "memory_read": 0.58741,
+      "memory_write": 0.33176,
+      "memory_past_weight": 0.459,
+      "memory_read_bce": 0.32106,
+      "memory_write_bce": 0.78221,
+      "memory_supervised_fraction": 0.41078,
+      "grad_norm/selective_memory": 2.9256
+    }
+  },
+  "m3ed_M2_w1": {
+    "condition": "M2",
+    "label": "Encoder＋LSTM＋Memory（y蒸留）",
+    "checkpoint": "/home/iASL/Arata_repo/EventState/outputs/stage1_selective_memory_20261214/full/m3ed_M2_w1/checkpoints/step_00099999.pt",
+    "checkpoint_sha256": "9c5d23ffcd1655d27cd0ac0ed2e654ee73f74744836879246523fe1bc72913ae",
+    "training_summary": {
+      "input_frames_seen": 6402432,
+      "optimizer_attempts": 100038,
+      "optimizer_skips": 39,
+      "successful_updates": 99999,
+      "world_size": 1
+    },
+    "resume": null,
+    "log": "/home/iASL/Arata_repo/EventState/outputs/stage1_selective_memory_20261214/full/logs/dispatch-b6e4ce23a55e4a1ab502bfb123378983/m3ed_M2_w1.train.log",
+    "last_update": {
+      "loss": 0.31797,
+      "y_distill_loss": 0.12857,
+      "y_projected_cosine": 0.95714,
+      "grad_norm/event_encoder": 2.6631,
+      "skip_alpha": -0.49765,
+      "grad_norm/lstm": 0.33455,
+      "memory_read": 0.64277,
+      "memory_write": 0.34647,
+      "memory_past_weight": 0.57469,
+      "memory_read_bce": 0.090028,
+      "memory_write_bce": 0.099375,
+      "memory_supervised_fraction": 0.22476,
+      "grad_norm/selective_memory": 0.17322
+    }
+  },
+  "m3ed_E0_w1": {
+    "condition": "E0",
+    "label": "Encoder（z蒸留）",
+    "checkpoint": "/home/iASL/Arata_repo/EventState/outputs/stage1_selective_memory_20261214/full/m3ed_E0_w1/checkpoints/step_00099999.pt",
+    "checkpoint_sha256": "286cb3aa7e29cbc246b9475e9c91b0aa655a6fdd0ed524a4eb36d18aae0d05ed",
+    "training_summary": {
+      "input_frames_seen": 6402240,
+      "optimizer_attempts": 100035,
+      "optimizer_skips": 36,
+      "successful_updates": 99999,
+      "world_size": 1
+    },
+    "resume": null,
+    "log": "/home/iASL/Arata_repo/EventState/outputs/stage1_selective_memory_20261214/full/logs/dispatch-b6e4ce23a55e4a1ab502bfb123378983/m3ed_E0_w1.train.log",
+    "last_update": {
+      "loss": 0.075608,
+      "z_distill_loss": 0.075608,
+      "z_projected_cosine": 0.9748,
+      "grad_norm/event_encoder": 0.10271
+    }
+  }
+}

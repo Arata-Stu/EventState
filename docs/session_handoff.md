@@ -1,6 +1,12 @@
 # EventState セッション引き継ぎメモ
 
-最終更新: 2026-12-14
+最終更新: 2026-12-15
+
+2026-12-15、[Stage 1の4条件の特徴可視化](selective_memory_review.md)を実装。M3ED共通train3・seed 0の99,999更新時点で、公開valのUCityとRittenhouseの既存低活動区間を系列先頭から再生する。E0・E1・M1・M2の教師空間での共通PCA、M1・M2の適用前後のΔcos、過去の重みと書き込みを比較する。追加学習は不要。実データでの描画は未実行。次は学習サーバーで `env/bin/python -u tools/render_selective_memory_review.py --follow --gpus 0,1,2` を実行し、`outputs/selective_memory_review_20261215/index.html` でUCityの開始15秒後と45秒後を確認する。固定ROIの特徴の一致から車の同一性やクラス精度は断定しない。
+
+2026-12-15、[選択的MemoryのStage 1集約JSON](evaluation_records/20261215_stage1_selective_memory_full_summary_received.json)を受領し、[台帳§156](experiment_results.md#156-選択的memoryのstage-1最終更新と学習予算2026-12-15受領)に記録。共通train3、seed 0、全4条件99,999成功更新。最後の1バッチの特徴蒸留損失はE0 0.075608、E1 0.063406、M1 0.41585、M2 0.12857。M1の書込BCE 0.78221とクリップ前のEncoder勾配15.585に注目。最終試行の入力一致は未確認。再学習不要。次は§156末尾のコマンドで直近1万更新の保存ログを集計し、同一val入力でMemory前後を比較する。M1にLSTM代替効果があるか、退出後に誤って残るかは未判定。以下の未受領の記述は当時の状況。
+
+2026-12-15、[Stage 1の4条件の本学習完了ログ](evaluation_records/20261215_stage1_selective_memory_completion_received.txt)を受領し台帳§155に記録。親の `Completed full` から、E0・E1・M1・M2は各99,999成功更新の本学習を完了。再起動不要。E0の0.073556は99,980更新時。SSH認証が通らず最終値は未取得。次はサーバーで `cat /home/iASL/Arata_repo/EventState/outputs/stage1_selective_memory_20261214/full/summary.json` を確認し、各条件の実予算、蒸留損失、射影cos、該当条件のαとゲートを比較する。下流のSemanticと自然低活動時の保持・退出後の偽陽性については新4条件の結果は未受領。以下の未実施記載は実装当時の状況。
 
 2026-12-14、[Stage 1でEncoderとMemoryを共同蒸留する4条件](stage1_selective_memory.md)を実装。M3ED共通train3・seed 0・T32、Random 1＋Stream 1、1更新試行64窓。E0 Encoder（z蒸留）、E1 Encoder＋LSTM（h蒸留）、M1 Encoder＋Memory（y蒸留）、M2 Encoder＋LSTM＋Memory（y蒸留）を同じDINOv3重みから初期化する。E1・M2は12層後スキップでLSTMの状態を継承する。M1・M2ではD5の読み書きと最終特徴を学習し、ゲートの補助教師は学習中の射影器で作る。従来の固定モデルによるD5とは別実験。サーバーで `env/bin/python -u tools/run_selective_memory_stage1.py --follow --gpus 0,1,2` によりCPU検査、各99更新の動作確認、各99,999更新の本学習まで最大3並列で進む。出力 `outputs/stage1_selective_memory_20261214/full/summary.json`。計画表示と標準ライブラリの関連64件を確認。サーバーへの反映、PyTorch数値検証、GPU学習、下流の保持・退出評価は未実施。M3ED教師色順の留保は継続。
 

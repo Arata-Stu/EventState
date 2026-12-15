@@ -1,6 +1,6 @@
 # EventState 実験結果台帳
 
-最終更新: 2026-12-14
+最終更新: 2026-12-15
 
 2026-11-10ユーザー訂正：現在はSemantic segmentation・Depthが最優先、次に可能ならFlow。
 Detectionは過去に多数実験したが、現在の優先度は低い。活動5分位をSemantic/Depthにも接続する実装を依頼。
@@ -4279,3 +4279,68 @@ UCityの(5,20]秒は、D2の過去の寄与が99.287%でも車再現率は27.422
 両区間ともD5ではD2より過去の寄与が低く、車再現率は高かった。寄与は各パッチ・各窓の出力に対する直前の記憶の重み `r(1-w)` の平均であり、保存時間を示さない。どの特徴を保存または読み出したかと、連続値による混合の効果は未分離である。§150でUCityの (5,20] 秒は固定ROI内の全参照画素が車であった。D5の再現率は§153のD3 RGB教師による選択（100.000%）に近いが、同じUCityの全画面Q1車IoUには25.672 ptの差がある。同一車両の追跡や公開val全体での改善は未確認である。
 
 次は既存の `metrics.json` と `frames.csv` を使って、UCity後半の各時刻で非車の分母、車偽陽性、書き込み、過去の寄与、記憶の経過時間を突き合わせる。保持解除の遅れと位置ずれは集計値からは区別できない。一般化の検証には同一headでの公開val全系列評価と複数seedでの追試が必要になる。
+
+## 155. 選択的Memoryを含むStage 1の4条件で本学習完了（2026-12-15受領）
+
+[受領した端末ログ4行](evaluation_records/20261215_stage1_selective_memory_completion_received.txt)にGPU 2のE0完了と親の `Completed full` がある。出力は `/home/iASL/Arata_repo/EventState/outputs/stage1_selective_memory_20261214/full/summary.json`。[実行プログラム](../tools/run_selective_memory_stage1.py)は検証済みの再利用を含む全条件の結果を照合し、集約JSONと `full/_SUCCESS` を保存してからこの行を出す。現行手順に基づき、各99,999成功更新の本学習は全4条件で完了と記録する。
+
+- [実行設定](stage1_selective_memory.md)はE0 Encoder（z蒸留）、E1 Encoder＋LSTM（h蒸留）、M1 Encoder＋Memory（y蒸留）、M2 Encoder＋LSTM＋Memory（y蒸留）。E1・M2は12層後スキップ。M3ED共通train3、seed 0、T32、Random 1＋Stream 1で1試行64窓。公開val2とtestは学習・選択に使わない。設定と分割は現行コードからの対応で、端末の抜粋には直接表示されていない。
+- E0 Encoder（z蒸留）の学習lossは99,900更新で0.072206、99,980更新で0.073556。後者の100.0%は丸め表示で、最終更新まで19回残っている。22:40 JSTは終了見込み。実際の終了時刻は未確認。
+- SSH認証が通らず、集約JSON・成功印・重み本体を直接照合できていない。実入力窓数、スキップ数、最終蒸留損失、α、読み書きと過去の寄与は未受領。次は `training_summary` と `last_update` を回収する。M1・M2の総損失にはゲートの補助項を含む。車の保持・退出後の偽陽性と公開valでのSemantic性能は別途評価する。
+
+## 156. 選択的MemoryのStage 1最終更新と学習予算（2026-12-15受領）
+
+§155の [full/summary.jsonの受領値](evaluation_records/20261215_stage1_selective_memory_full_summary_received.json) を保存した。サーバー出力は `/home/iASL/Arata_repo/EventState/outputs/stage1_selective_memory_20261214/full/summary.json`。重みは同階層の各条件の `checkpoints/step_00099999.pt`。ファイルパス、SHA-256表示値、学習ログパスは受領JSONに記録。実ファイルのハッシュは直接照合していない。
+
+現行の[実行設定](stage1_selective_memory.md)に対応するM3ED共通train3、seed 0、T32、Random 1＋Stream 1、12層後にスキップ付きLSTMを置くのはE1・M2。公開val2・testを除外。seed・分割は設定に基づく。全条件で `world_size=1`、`resume=null`、成功更新99,999、試行数−スキップ数＝成功更新数、入力窓数＝試行数×64を確認。スキップ数の差により最終試行の入力が同じとは限らない。
+
+| 条件ID・条件名 | 入力窓数 | 試行数 | スキップ | 総損失 | 特徴蒸留損失 | 射影cos | Encoder勾配ノルム | LSTM勾配ノルム | α |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| E0 Encoder（z蒸留） | 6,402,240 | 100,035 | 36 | 0.075608 | 0.075608 | 0.97480 | 0.10271 | — | — |
+| E1 Encoder＋LSTM（h蒸留） | 6,402,304 | 100,036 | 37 | 0.063406 | 0.063406 | 0.97886 | 0.093982 | 0.016612 | −0.86975 |
+| M1 Encoder＋Memory（y蒸留） | 6,403,008 | 100,047 | 48 | 1.5191 | 0.41585 | 0.86138 | 15.585 | — | — |
+| M2 Encoder＋LSTM＋Memory（y蒸留） | 6,402,432 | 100,038 | 39 | 0.31797 | 0.12857 | 0.95714 | 2.6631 | 0.33455 | −0.49765 |
+
+| 条件ID・条件名 | 読み出し平均 | 書込率 | 過去の寄与 | 非書込時の読み出し平均（概算） | 読出BCE | 書込BCE | 補助教師有効率 | Memory勾配ノルム |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| M1 Encoder＋Memory（y蒸留） | 58.741% | 33.176% | 45.900% | 68.69% | 0.32106 | 0.78221 | 41.078% | 2.9256 |
+| M2 Encoder＋LSTM＋Memory（y蒸留） | 64.277% | 34.647% | 57.469% | 87.94% | 0.090028 | 0.099375 | 22.476% | 0.17322 |
+
+損失・cos・勾配・ゲートは最終成功更新の学習バッチ1件の値。αは更新後の係数で、符号や絶対値だけからLSTMの寄与率は求められない。現行の特徴蒸留はコサイン距離と単位正規化後の二乗L2距離の和で、各表示値は概ね `3 × (1 − 射影cos)`。M1・M2の総損失は特徴蒸留と2つのBCEの和に丸め範囲で一致する。E1比の特徴蒸留損失はM1が6.56倍、M2が2.03倍。
+
+- 書込判定wは二値で、過去の直接の寄与は `平均[r(1−w)]`。非書込時の読み出し平均はこれを `1−平均[w]` で割って求めた。M2は書込率もやや高く、書き込まないときに保存特徴をより強く読んでいた。保存期間、対象の正しさ、LSTM経由の履歴寄与はこの値からは分からない。
+- M1の書込BCEは一律に確率0.5を出す場合の `ln(2) ≈ 0.69315` より高い。BCEの対象は各モデルの射影器と保存特徴から選ぶため、両モデルで対象パッチや教師ラベルが異なる。正解率や両モデルの優劣は直接導けない。
+- [学習処理](../event_state/training/engine.py)では勾配を全体クリップ前に記録する。既定の上限1ならM1とM2はともにこの試行でクリップされた。補助教師の算出には勾配を通さないが、ゲートの予測を通じてBCEからEncoderにも勾配が流れる。BCEが大きな勾配の原因か、長く続いていたかは未確認。
+
+次は直近1万成功更新の記録点を集計する。SSH認証が通らず元ログは未取得。続いて同じ公開val窓・各モデル内で同じ射影器を使い、Memory前の候補と出力yの教師cosの差を全体・活動別・停止後・退出後で比較する。M2のLSTM履歴は維持する。車認識の保持と退出後の偽陽性の判定には別途Semantic評価が必要となる。
+
+<details>
+<summary>学習サーバーで保存ログを集計するコマンド（再学習なし）</summary>
+
+通常20更新ごとと最終更新のログを使う。割合の分母は記録された成功更新の件数で、書込BCEは補助教師の有効率が正の件数に限る。擬似ログで集計処理のみ確認した。
+
+```bash
+cd /home/iASL/Arata_repo/EventState
+env/bin/python -B -S - <<'PY'
+import json, math, statistics as st
+from pathlib import Path
+from tools.summarize_training_logs import parse_log
+data = json.loads(Path("outputs/stage1_selective_memory_20261214/full/summary.json").read_text())
+for _, run in sorted(data.items()):
+    rows = [r.values for r in parse_log(Path(run["log"]))["train"] if 90000 <= r.step <= 99999]
+    keys = [next(k for k in run["last_update"] if k.endswith("_distill_loss")), "grad_norm/event_encoder"]
+    if "memory_write_bce" in run["last_update"]:
+        keys += ["memory_write_bce", "memory_past_weight", "memory_supervised_fraction"]
+    print(run["condition"], run["label"], "ログ件数", len(rows))
+    for key in keys:
+        xs = sorted(r[key] for r in rows)
+        print(f"  {key}  中央値 {st.median(xs):.5f}  p95 {xs[round(.95*(len(xs)-1))]:.5f}")
+    print(f"  全体勾配>1 {st.mean(r['grad_norm']>1 for r in rows):.1%}")
+    if "memory_write_bce" in keys:
+        valid = [r for r in rows if r["memory_supervised_fraction"] > 0]
+        if valid:
+            print(f"  書込BCE>ln2 {st.mean(r['memory_write_bce']>math.log(2) for r in valid):.1%}")
+PY
+```
+
+</details>

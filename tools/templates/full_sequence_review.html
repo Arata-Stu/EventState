@@ -35,6 +35,11 @@ canvas { display: block; width: 100%; height: 100%; }
 #playhead::before { content: ""; position: absolute; top: -2px; left: -3px; border: 4px solid transparent; border-top-color: #ffd07b; }
 .hint, .conditions { font-size: 12px; color: #aebcb6; line-height: 1.6; }
 #error { margin: 10px 0; color: #ffd6a7; }
+#memory { margin-top: 14px; }
+#snapshots { margin-top: 8px; gap: 8px 16px; }
+#snapshots a { font-size: 11px; }
+#snapshots button[aria-current=true] { border-color: #ffd07b; color: #ffd07b; }
+#memory output { font-size: 13px; }
 @media (max-width: 700px) {
   main { padding: 11px 9px 16px; }
   header, nav { align-items: flex-start; }
@@ -66,11 +71,28 @@ canvas { display: block; width: 100%; height: 100%; }
     <a id="csv">フレーム別 CSV</a>
   </div>
 </div>
+<section id="memory" aria-label="Memory の効果" hidden>
+  <div class="measurements">
+    <label>集計領域 <select id="scope"><option value="">全画面</option><option value="roi_">黄枠内</option></select></label>
+    <output id="relative"></output>
+    <output id="M1"></output>
+    <output id="M2"></output>
+  </div>
+  <nav id="snapshots" aria-label="注目時刻へ移動・原寸画像を開く"></nav>
+</section>
 <section class="chart-section" aria-labelledby="graph-title">
   <div class="graph-title">
-    <h2 id="graph-title">イベント発生率 <span class="hint">（百万イベント/秒）</span></h2>
+    <h2 id="graph-title"><span id="event-title">イベント発生率 <span class="hint">（百万イベント/秒）</span></span>
+      <select id="metric" aria-label="グラフの指標" hidden>
+        <option value="cos">RGB教師との類似度 cos</option>
+        <option value="delta">Memory前後の変化 Δcos</option>
+        <option value="past">過去の重み</option>
+        <option value="rate">全画面のイベント発生率（百万イベント/秒）</option>
+      </select>
+    </h2>
     <div class="measurements"><strong id="rate" class="number"></strong><span id="count" class="number"></span></div>
   </div>
+  <div id="legend" class="measurements"></div>
   <div id="plot" class="plot" role="slider" tabindex="0" aria-label="系列全体のイベント発生率と再生位置" aria-valuemin="0">
     <canvas id="chart" aria-hidden="true"></canvas><span id="playhead"></span>
   </div>
@@ -125,6 +147,52 @@ function limits() {
           graphHeight: Math.max(1, height - margin.top - margin.bottom)};
 }
 
+const metric = byId("metric");
+const lineColors = {E0: "#91c7ff", E1: "#c2b1ff", M1: "#63e0c4", M2: "#ffc477"};
+function setupMemory() {
+  byId("memory").hidden = !current.memory;
+  metric.hidden = !current.memory;
+  byId("event-title").hidden = !!current.memory;
+  if (!current.memory) return;
+  const scope = byId("scope");
+  scope.options[1].disabled = !current.memory.roi_M1_delta;
+  scope.value = current.memory.roi_M1_delta ? "roi_" : "";
+  const names = {"before.png": "直前", "onset.png": "Q1開始", "recovery.png": "回復後"};
+  byId("snapshots").replaceChildren(...current.snapshots.map(mark => {
+    const item = document.createElement("span");
+    const button = document.createElement("button"), link = document.createElement("a");
+    button.textContent = names[mark.filename] || "+" + Math.round(mark.relative_s) + "秒";
+    button.addEventListener("click", () => seekFrame(mark.index));
+    link.href = mark.src;
+    link.textContent = "PNG";
+    link.target = "_blank";
+    link.rel = "noopener";
+    link.setAttribute("aria-label", button.textContent + "の原寸画像");
+    item.append(button, " ", link);
+    return item;
+  }));
+}
+
+function updateMemory() {
+  if (!current || !current.memory) return;
+  const t = (current.timestamps_us[cursor] - current.q1_start_us) / 1e6;
+  byId("relative").textContent = "Q1開始 " + (t >= 0 ? "+" : "") + t.toFixed(2) + " 秒";
+  for (const id of ["M1", "M2"]) {
+    const key = byId("scope").value + id;
+    const delta = current.memory[key + "_delta"][cursor];
+    const past = current.memory[key + "_past"][cursor];
+    const output = byId(id);
+    output.textContent = data.conditions.find(name => name.startsWith(id + " ")) +
+      "　Δcos " + (delta >= 0 ? "+" : "") + delta.toFixed(4) + "　過去の重み " + (past * 100).toFixed(1) + "%";
+    output.style.color = delta > 0 ? "#ffafa0" : delta < 0 ? "#93ceff" : "";
+  }
+  current.snapshots.forEach((mark, i) => {
+    byId("snapshots").children[i].firstChild.setAttribute("aria-current", String(mark.index === cursor));
+  });
+}
+byId("scope").addEventListener("change", renderGraph);
+metric.addEventListener("change", renderGraph);
+
 function updateCursor(seconds = player.currentTime, exactFrame = null) {
   if (!current) return;
   seconds = Math.max(0, Math.min(current.duration_seconds, seconds || 0));
@@ -133,6 +201,7 @@ function updateCursor(seconds = player.currentTime, exactFrame = null) {
   byId("frame").textContent = "コマ " + integer.format(cursor + 1) + " / " + integer.format(total);
   byId("time").textContent = seconds.toFixed(3) + " / " + current.duration_seconds.toFixed(3) + " 秒";
   byId("stamp").textContent = "元時刻 " + current.timestamps_us[cursor] + " µs";
+  updateMemory();
   byId("rate").textContent = (current.rates_hz[cursor] / 1e6).toFixed(3) + " 百万イベント/秒";
   const haveCounts = current.event_counts && current.window_us;
   byId("count").textContent = haveCounts ? integer.format(current.event_counts[cursor]) +
@@ -152,17 +221,55 @@ function renderGraph() {
   canvas.height = Math.round(height * ratio);
   const ctx = canvas.getContext("2d");
   ctx.scale(ratio, ratio);
-  const rates = current.rates_hz, duration = current.duration_seconds;
-  const peak = rates.reduce((maximum, rate) => Math.max(maximum, rate), 0);
-  const yMax = peak > 0 ? peak * 1.03 : 1e6;
+  const duration = current.duration_seconds;
+  const mode = current.memory ? metric.value : "rate";
+  const series = [], legend = byId("legend");
+  legend.replaceChildren();
+  let yMin = 0, yMax = 1;
+  if (mode === "rate") {
+    const peak = current.rates_hz.reduce((maximum, rate) => Math.max(maximum, rate), 0);
+    yMax = peak > 0 ? peak * 1.03 : 1e6;
+    series.push({values: current.rates_hz, color: "#83dabe"});
+  } else {
+    for (const name of data.conditions) {
+      const id = name.split(" ")[0];
+      const values = current.memory[byId("scope").value + id + "_" + mode];
+      if (!values) continue;
+      const label = document.createElement("span");
+      label.style.color = lineColors[id];
+      label.textContent = "━ " + name;
+      legend.append(label);
+      series.push({values, color: lineColors[id]});
+    }
+    if (mode === "cos") {
+      yMin = Math.floor(Math.min(.9, ...series.map(line => Math.min(...line.values))) * 10) / 10;
+    } else if (mode === "delta") {
+      yMax = Math.max(.01, ...series.map(line => Math.max(...line.values.map(Math.abs))));
+      yMax = Math.ceil(yMax * 100) / 100;
+      yMin = -yMax;
+    }
+  }
   const x = time => margin.left + graphWidth * time / duration;
-  const y = rate => margin.top + graphHeight * (1 - rate / yMax);
+  const y = rate => margin.top + graphHeight * (yMax - rate) / (yMax - yMin);
+  if (current.memory) {
+    const left = x((current.q1_start_us - current.timestamps_us[0]) / 1e6);
+    const right = x((current.q1_end_us - current.timestamps_us[0]) / 1e6);
+    ctx.fillStyle = "#253131";
+    ctx.fillRect(left, margin.top, right - left, graphHeight);
+    const tag = document.createElement("span");
+    tag.className = "hint";
+    tag.textContent = "網掛けは対象のQ1区間";
+    legend.append(tag);
+    plot.setAttribute("aria-label", metric.selectedOptions[0].textContent + "と再生位置");
+  }
   ctx.font = "11px sans-serif";
   ctx.strokeStyle = "#40504b"; ctx.fillStyle = "#becbc5";
-  for (let i = 0; i <= 3; i++) {
-    const rate = yMax * i / 3;
+  const divisions = mode === "rate" ? 3 : 4;
+  for (let i = 0; i <= divisions; i++) {
+    const rate = yMin + (yMax - yMin) * i / divisions;
     ctx.beginPath(); ctx.moveTo(margin.left, y(rate)); ctx.lineTo(width - margin.right, y(rate)); ctx.stroke();
-    ctx.textAlign = "right"; ctx.fillText((rate / 1e6).toFixed(2), margin.left - 6, y(rate) + 4);
+    const tick = mode === "rate" ? (rate / 1e6).toFixed(2) : rate.toFixed(mode === "delta" ? 3 : 2);
+    ctx.textAlign = "right"; ctx.fillText(tick, margin.left - 6, y(rate) + 4);
   }
   const ticks = width > 550 ? 6 : 3;
   for (let i = 0; i <= ticks; i++) {
@@ -171,6 +278,12 @@ function renderGraph() {
     ctx.fillText(time.toLocaleString("ja-JP", {maximumFractionDigits: duration < 10 ? 2 : 1}) + " 秒",
                  x(time), height - 6);
   }
+  for (const line of series) drawLine(ctx, x, y, line.values, line.color);
+  if (pendingFrame === null) updateCursor(player.currentTime);
+  else updateCursor(elapsed(pendingFrame), pendingFrame);
+}
+
+function drawLine(ctx, x, y, rates, color) {
   // Keep the first, last and extrema within each screen pixel in time order.
   // Short peaks and troughs remain visible even for long recordings.
   ctx.beginPath();
@@ -189,10 +302,8 @@ function renderGraph() {
     }
     first = end;
   }
-  ctx.lineTo(x(duration), y(rates[rates.length - 1]));
-  ctx.strokeStyle = "#83dabe"; ctx.lineWidth = 1.5; ctx.stroke();
-  if (pendingFrame === null) updateCursor(player.currentTime);
-  else updateCursor(elapsed(pendingFrame), pendingFrame);
+  ctx.lineTo(x(current.duration_seconds), y(rates[rates.length - 1]));
+  ctx.strokeStyle = color; ctx.lineWidth = 1.5; ctx.stroke();
 }
 
 function updateFromMedia() {
@@ -297,6 +408,7 @@ function selectSequence() {
   const sourceTime = keepSourceTime ? current.timestamps_us[pendingFrame ?? cursor] : null;
   stopWatching(); player.pause(); pendingFrame = null; drag = null;
   current = selected;
+  setupMemory();
   byId("error").hidden = true;
   byId("csv").href = current.frames_csv;
   plot.setAttribute("aria-valuemax", current.duration_seconds.toFixed(3));

@@ -1,0 +1,4 @@
+[m3ed_E0_w1] GPU 2 | Encoder（z蒸留） | full E0 Encoder（z蒸留） | step 99,900/99,999 (99.9%) | loss=0.072206 | この学習の残り約2分、終了見込み 12/15 22:40 JST（実測更新速度）
+[m3ed_E0_w1] GPU 2 | Encoder（z蒸留） | full E0 Encoder（z蒸留） | step 99,980/99,999 (100.0%) | loss=0.073556 | この学習の残り約1分、終了見込み 12/15 22:40 JST（実測更新速度）
+[m3ed_E0_w1] GPU 2 | Encoder（z蒸留） | completed | log: /home/iASL/Arata_repo/EventState/outputs/stage1_selective_memory_20261214/full/logs/dispatch-b6e4ce23a55e4a1ab502bfb123378983/m3ed_E0_w1.log
+Completed full | /home/iASL/Arata_repo/EventState/outputs/stage1_selective_memory_20261214/full/summary.json
