@@ -47,9 +47,12 @@ def main():
                    help="Predeclared training-derived rate; default is matching-window train p10 from statistics")
     p.add_argument("--device", default="cuda")
     p.add_argument("--four-level", action="store_true", help="Cache four consecutive stage outputs for DPT-style fusion")
+    p.add_argument("--encoder-only", action="store_true", help="Use ViT blocks 3/6/9/12 without any temporal layers")
     p.add_argument("--audit-only", action="store_true")
     p.add_argument("--progress-eta", action="store_true", help="Report per-sequence feature extraction progress and finish time")
     a = p.parse_args()
+    if a.encoder_only and (not a.four_level or a.state_policy != "continuous"):
+        p.error("--encoder-only requires --four-level and the original continuous input clock")
     if not 0 <= a.low_activity_threshold <= 1:
         raise ValueError("Activity threshold must be in [0,1]")
     index = json.loads(a.target_index.read_text())
@@ -117,6 +120,8 @@ def main():
                     geometry="DSEC full rectified 480x640; M3ED half-scale rectified crop rows4:356")
     if a.four_level:
         identity["feature_layers"] = [3, 6, 9, 12]
+    if a.encoder_only:
+        identity["depth_readout"] = "encoder_only"
     a.output_dir.mkdir(parents=True)
     (a.output_dir / "run_identity.json").write_text(json.dumps(identity, indent=2) + "\n")
     records, skipped, source_identity = [], [], {}
@@ -170,7 +175,9 @@ def main():
                         raise ValueError("Invalid checkpoint normalization")
                     normalized = ((events - mean) / std).to(device)[None, None]
                     previous_state = None if a.state_policy == "frame" else state
-                    if a.four_level:
+                    if a.encoder_only:
+                        stages = model.encoder_depth_stages(normalized)
+                    elif a.four_level:
                         stages, state = model.forward_depth_stages(normalized, previous_state)
                     else:
                         outputs = model(normalized, state=previous_state)
@@ -189,6 +196,8 @@ def main():
                                    low_activity=low, low_duration_us=low_duration,
                                    event_count=int(frame["event_count"]),
                                    event_rate_hz=event_rate)
+                    if a.encoder_only:
+                        payload["depth_readout"] = "encoder_only"
                     path = destination / f"{stamp}.pt"
                     torch.save(payload, path)
                     records.append({**target, "feature_path": str(path.resolve())})

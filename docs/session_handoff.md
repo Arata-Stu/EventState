@@ -1,6 +1,16 @@
 # EventState セッション引き継ぎメモ
 
-最終更新: 2026-12-15
+最終更新: 2026-12-16
+
+12月16日00:57 JST時点で[Depth優先度S・Aの初回記録](experiment_results.md#160-depth優先度saの開始2026-12-16)を受領。1/16件完了。M3EDの4段スキップで、同一DPTの履歴保持は毎窓リセットよりQ1の画素MAEが0.2255 m低い。Sは次のDSECへ自動移行。AのM3ED標準E1は1/50 epochの学習バッチを終えて検証・保存工程に入った。ログの更新後の見込みはSが12/16 03:04、全体が12/18 16:06 JST。Aの1 epoch全体の実測を反映する前の概算。
+
+2026-12-16 00:20 JST、ユーザー指定の[Depth優先度S・A](common_depth_parallel.md#優先度saの実行と進捗2026-12-16)をsig-gpu5のtmux `depth-sa` で開始。Sは既存DPTのまま毎窓リセット8件、AはEncoderのみの新規DPT学習8件。実行場所は `/home/iASL/Arata_repo/EventState_depth_sa_20261216`。元のEventStateとoutputsを共有し、`outputs/stage2_depth_priorities_20261216.log` に親の進捗とJST終了見込み、同名ディレクトリの `parallel_397dxnjb/` に個別ログと中間結果を保存。最大2並列でSとAを1本ずつ開始し、残るSを優先する。初期見込みはSが12/16 02:40、全体が12/18 15:43 JST。まずログとtmuxを確認し、実行中は再起動しない。VPN切断時もサーバー内で処理は継続する。
+
+2026-12-16、[D5の動画・CSVと混同行列の解析](experiment_results.md#159-d5の車保持と道路の誤認を分けて検証2026-12-16受領)を記録。UCityのQ1全画面で道路→車はD2が8.768%、D5が16.614%。固定枠後半のD5偽陽性は全て参照車と非車の混在時。参照車がゼロの54.48秒〜Q1終了は0/108,000。D5の車保持は強いが遠方の誤検出もあり、M2のSemanticは保留。以下の動画未受領・Depth未起動の記述は過去の状況。
+
+2026-12-16、[D5の比較動画の完了ログと比較表](experiment_results.md#158-d5の比較動画生成完了と既存評価の照合2026-12-16受領)を受領。サーバーの `outputs/d5_video_20261215/` は生成完了報告済みで再実行不要。§154の全59表示値と一致。Macには今回の動画一式がなくSSH認証も通らなかった。次は同ディレクトリの `summary.json` 内の `comparison_check`、`index.html` でUCityの動画45.04〜55.64秒の車偽陽性と読み書きを確認する。§157のM2のSemantic評価は引き続き未実施。以下のD5動画未実行の記述は受領前の状況。
+
+2026-12-15、[Stage 1の比較動画2本の解析](experiment_results.md#157-stage-1の選択的memoryと低活動時の特徴保持2026-12-15受領)を記録。受領した `selective_memory_review_20261215` の全2,517窓を照合し、[UCityの固定車体領域の時系列図](evaluation_records/20261215_selective_memory_ucity.png)を作成。低活動開始後 (5,20] 秒でE1の教師cosは0.5238、M1は0.6004、M2はMemory適用前0.5252から適用後0.8362。動画30.04秒には逆に−0.1975。両動画とも回復時は適用前からE1を下回る。次の候補はStage 1を固定してE1とM2のSemanticを同条件で評価し、全体と活動量別の精度、保持時の車再現率、移動後の偽陽性率を確認すること。M2の採否、Depthへの切替は未決定。追加ジョブなし。以下の「実データでの描画は未実行」は受領前の状況。
 
 2026-12-15、[D5の比較動画](sequence_memory.md#4-d5の予測と読み書きを動画で確認する)を追加。ローカルの `outputs/d5_ucity_brief_20261215/D5_UCity_summary.mp4` は既存T32のRGB・GEP・D1・D0に台帳§154の区間集計を添えた60.64秒の動画。1,516窓の表示時刻を照合した。D2・D5は数値だけ。D5の予測・車の誤検出と見逃し・過去の重み・書き込みを映す版は、学習サーバーへ同期後に `env/bin/python -u -m tools.eval_sequence_memory --d5-video --follow --gpus 0,1,2` で生成する。既存D5ゲートを使用し、追加学習なし。出力は `outputs/d5_video_20261215/index.html`。SSH認証が通らずサーバー版の実推論は未実行。
 

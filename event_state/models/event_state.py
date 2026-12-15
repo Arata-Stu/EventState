@@ -155,6 +155,13 @@ class EventStateModel(nn.Module):
         output["state"] = (temporal_state if temporal_state is not None else (), saved)
         return output
 
+    def encoder_depth_stages(self, events: Tensor):
+        """Read the four ViT blocks directly, bypassing every recurrent module."""
+        batch, time = events.shape[:2]
+        stages = self.event_encoder.backbone.get_intermediate_layers(
+            events.flatten(0, 1), n=[2, 5, 8, 11])
+        return tuple(x.unflatten(0, (batch, time)) for x in stages)
+
     def forward_depth_stages(self, events: Tensor, state: TemporalState = None):
         """Return four ordered [B,T,N,D] features and the next stream state."""
         temporal_state, memory_state = self._split_state(state)
@@ -171,8 +178,7 @@ class EventStateModel(nn.Module):
             return stages, state
         if not isinstance(self.temporal_model, (IdentityTemporalBackbone, PatchwiseLSTM, ConvLSTM)):
             raise ValueError("Four-level depth requires an encoder-only, PatchwiseLSTM or ConvLSTM checkpoint")
-        stages = backbone.get_intermediate_layers(frames, n=[2, 5, 8, 11])
-        levels = [x.unflatten(0, (batch, time)) for x in stages]
+        levels = list(self.encoder_depth_stages(events))
         if isinstance(self.temporal_model, ConvLSTM):
             grid = patch_grid(events.shape[-2:], self.event_encoder.patch_size, require_divisible=True)
             levels[-1], state = self.temporal_model(levels[-1], state, grid_size=grid)

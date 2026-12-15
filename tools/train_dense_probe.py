@@ -25,6 +25,7 @@ def main():
     p.add_argument("--val-cache", type=Path)
     p.add_argument("--feature", choices=("z", "h", "concat", "stages"), required=True)
     p.add_argument("--output-dir", type=Path, required=True)
+    p.add_argument("--timing-output", type=Path, help="Atomic progress for the parallel Depth queue")
     p.add_argument("--epochs", type=int, default=50)
     p.add_argument("--batch-size", type=int, default=4)
     p.add_argument("--width", type=int, default=128)
@@ -61,6 +62,8 @@ def main():
     if a.val_cache:
         val = DenseFeatureDataset(a.val_cache, a.feature, minimum=minimum, maximum=maximum)
         validate_pair(train, val)
+        if train.meta.get("depth_readout") != val.meta.get("depth_readout"):
+            raise ValueError("Train/validation Depth readouts differ")
         if val.meta["role"] != "val" or val.meta["state_policy"] != "continuous":
             raise ValueError("Only published validation with continuous state may select checkpoints")
     torch.manual_seed(a.seed)
@@ -90,6 +93,8 @@ def main():
                     geometry=train.meta["geometry"], upstream_rgb_data="unknown",
                     in_channels=train[0]["feature"].shape[0], decoder=decoder,
                     scale_alignment="none", loss="log_l1" if task == "depth" else "l1")
+    if "depth_readout" in train.meta:
+        settings["depth_readout"] = train.meta["depth_readout"]
     if a.dav2_weights:
         settings["decoder_initialization_sha256"] = sha256_file(a.dav2_weights)
     best = float("inf")
@@ -185,6 +190,11 @@ def main():
         if a.progress_eta:
             now = last_report = monotonic()
             completed = epoch + 1 - start
+            if a.timing_output:
+                tmp = a.timing_output.with_suffix(".tmp")
+                tmp.write_text(json.dumps(dict(started=started, updated=now, epoch=epoch+1,
+                                               seconds_per_epoch=(now-started)/completed)))
+                tmp.replace(a.timing_output)
             remaining = a.epochs - epoch - 1
             finish = now + remaining * (now - started) / completed
             eta = _head_eta(scope, finish, now) if remaining else f"{scope}完了"

@@ -50,6 +50,8 @@ class DenseFeatureDataset(Dataset):
     def __getitem__(self, index):
         record = self.records[index]
         payload = torch.load(record["feature_path"], map_location="cpu", weights_only=True)
+        if payload.get("depth_readout") != self.meta.get("depth_readout"):
+            raise ValueError("Frozen feature readout mismatch")
         for key, expected in (("sequence", record["sequence"]), ("timestamp", record["timestamp"]),
                               ("checkpoint_sha256", self.meta["checkpoint_sha256"]),
                               ("protocol_sha256", self.meta["protocol_sha256"]),

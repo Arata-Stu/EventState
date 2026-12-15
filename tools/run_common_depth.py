@@ -256,6 +256,9 @@ def _preserve_partial(path):
 
 def run_condition(a, job, status_callback=None):
     """Run one independent condition; never write a shared summary or ZIP."""
+    if 'priority' in job:
+        from tools.depth_priorities import execute_job
+        return execute_job(a, job, run, status_callback)
     from tools.common_depth_parallel import reservation_bytes
     ds, label, name = job['dataset'], job['label'], job['name']
     head, ckpt = Path(job['head']), Path(job['backbone'])
@@ -411,6 +414,9 @@ def _skip_controls(a, activity_indexes, weights_hash):
 
 
 def _prepare(a):
+    if getattr(a, 'depth_priorities', None):
+        from tools.depth_priorities import prepare
+        return prepare(a, _activity_indexes(a)), None
     from event_state.dense.protocol import sha256_file
     preflight = bool(getattr(a, 'preflight', False))
     activity_only = bool(getattr(a, 'activity_only', False))
@@ -568,6 +574,12 @@ def _worker_command(a, plan_path, lock_fd):
 
 def pipeline(a, lock_fd=None):
     jobs, export_args = _prepare(a)
+    priority = getattr(a, 'depth_priorities', None)
+    progress = None
+    if priority:
+        from tools.depth_priorities import QueueETA
+        progress = QueueETA(jobs, a.gpus)
+        progress.initial()
     if getattr(a, 'preflight', False):
         _preflight(a, jobs)
         return
@@ -584,13 +596,23 @@ def pipeline(a, lock_fd=None):
         plan_path = state_dir/'plan.json'
         values = {key: str(value) if isinstance(value, Path) else value for key, value in vars(a).items()}
         save(plan_path, dict(arguments=values, jobs=jobs))
+        extra = {}
+        if priority:
+            summary_path = a.output / ('summary.json' if priority == 'SA' else f'{priority}_summary.json')
+            def record(name, result):
+                summary[name] = result
+                save(state_dir / 'completed.json', summary)
+            extra = dict(on_progress=progress, on_complete=record)
         results = run_parallel(jobs, parse_gpus(a.gpus), scratch=a.scratch, state_dir=state_dir,
             worker_command=_worker_command(a, plan_path, lock_fd), lock_fd=lock_fd,
-            idle_devices=(idle_placement_gpus if getattr(a, 'skip_placement_depth', False)
+            **extra, idle_devices=(idle_placement_gpus if priority or getattr(a, 'skip_placement_depth', False)
                           else idle_gpus if getattr(a, 'four_stage_placement', False) else None))
         for job in jobs:
             summary[job['name']] = results[job['name']]
         save(summary_path, summary)
+        if priority:
+            from tools.depth_priorities import publish
+            publish(summary_path, summary, priority)
         _export(a, summary, export_args)
     else:
         from tools.depth_slots import hold_depth_slot
@@ -685,6 +707,8 @@ def main():
     p.add_argument('--local-only', action='store_true', help='Evaluate both public validation sets without preparing a hidden-test ZIP')
     conditions = p.add_mutually_exclusive_group()
     conditions.add_argument('--baselines-only', action='store_true')
+    conditions.add_argument('--depth-priorities', choices=('S', 'A', 'SA'),
+                            help='S: fixed-head frame resets, A: encoder-only DPT, SA: queue both')
     conditions.add_argument('--four-stage-placement', action='store_true',
                             help='Evaluate only E1_b3_6_9_12 on DSEC and M3ED public val with activity quintiles')
     conditions.add_argument('--skip-placement-depth', action='store_true',
@@ -705,6 +729,10 @@ def main():
         _worker(a)
         return
     default_output = SKIP_DEPTH_OUTPUT if a.skip_placement_depth else PLACEMENT_OUTPUT if a.four_stage_placement else COMMON_OUTPUT
+    if a.depth_priorities:
+        if a.activity_only:
+            p.error('--depth-priorities already includes activity evaluation')
+        default_output = Path('outputs/stage2_depth_priorities_20261216')
     a.output = a.output or default_output
     if a.skip_placement_depth and a.activity_only:
         p.error('--skip-placement-depth requires the full matched comparison')
@@ -714,7 +742,7 @@ def main():
             root = (ROOT / relative).resolve()
             if output.is_relative_to(root) or root.is_relative_to(output):
                 p.error('Choose an output separate from both completed Depth control runs')
-    if a.four_stage_placement or a.skip_placement_depth:
+    if a.four_stage_placement or a.skip_placement_depth or a.depth_priorities:
         os.environ['CUDA_DEVICE_ORDER'] = 'PCI_BUS_ID'
         if a.output.resolve() == (ROOT / COMMON_OUTPUT).resolve():
             p.error('Choose a separate output for the placement comparison')

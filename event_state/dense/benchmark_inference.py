@@ -25,6 +25,11 @@ class DepthPredictor:
             raise ValueError('Weights or protocol differ from evaluated public validation artifacts')
         hp = torch.load(head, map_location='cpu', weights_only=False)
         c = hp['config']
+        if c.get('depth_readout') != report.get('depth_readout'):
+            raise ValueError('Depth readout differs from validation')
+        self.encoder_only = c.get('depth_readout') == 'encoder_only'
+        if self.encoder_only:
+            self.identity['depth_readout'] = 'encoder_only'
         if any(c[k] != self.identity[k] for k in ('feature','task','protocol_sha256','backbone_sha256')):
             raise ValueError('Head configuration mismatch')
         raw = load_checkpoint_config_metadata(backbone).config
@@ -52,7 +57,10 @@ class DepthPredictor:
             raise ValueError('Unaligned EventState patch grid')
         inputs = ((gep.to(self.device)-self.mean)/self.std)[None,None]
         if self.feature == 'stages':
-            stages, self.state = self.model.forward_depth_stages(inputs, self.state)
+            if self.encoder_only:
+                stages = self.model.encoder_depth_stages(inputs)
+            else:
+                stages, self.state = self.model.forward_depth_stages(inputs, self.state)
             out = {'stages': torch.cat(stages, dim=-1)} if predict else {}
         else:
             out = self.model(inputs, state=self.state)

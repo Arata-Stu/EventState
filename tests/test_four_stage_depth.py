@@ -200,3 +200,25 @@ def test_residual_skip_validates_flag_and_backbone():
 def test_invalid_placements_fail_before_forward(blocks):
     with pytest.raises(ValueError, match="after_blocks"):
         FourStageLSTM(4, 4, 4, after_blocks=blocks)
+
+
+def test_encoder_depth_stages_bypasses_temporal_and_preserves_time():
+    class TapBackbone(nn.Module):
+        def get_intermediate_layers(self, frames, n):
+            assert n == [2, 5, 8, 11]
+            assert frames.shape == (6, 8, 4)
+            return [frames[:, 2:] + i for i in n]
+
+    encoder = nn.Module()
+    encoder.embed_dim = 4
+    encoder.backbone = TapBackbone()
+    temporal = FourStageLSTM(4, 4, 4, after_blocks=[12], residual_skip=True)
+    model = EventStateModel(encoder, temporal, nn.Identity(), nn.Identity(), teacher_dim=4)
+    events = torch.randn(2, 3, 8, 4)
+    def reject(*args):
+        pytest.fail("A recurrent layer was called during encoder-only Depth extraction")
+    temporal.register_forward_pre_hook(reject)
+    stages = model.encoder_depth_stages(events)
+    assert len(stages) == 4
+    for index, stage in zip([2, 5, 8, 11], stages):
+        torch.testing.assert_close(stage, events[:, :, 2:] + index)

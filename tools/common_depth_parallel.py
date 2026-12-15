@@ -136,7 +136,8 @@ def _start_worker(job, gpu, slot, state_dir, worker_command, popen_factory, lock
 
 def run_parallel(jobs, gpus, *, scratch, state_dir, worker_command, lock_fd=None,
                  poll_interval=2.0, popen_factory=None, disk_free=None, sleep=None,
-                 on_complete=None, idle_devices=None, waiting_for="an idle GPU", live_logs=True):
+                 on_complete=None, idle_devices=None, waiting_for="an idle GPU", live_logs=True,
+                 on_progress=None):
     """Run condition workers with exclusive GPUs and aggregate scratch reservations.
 
     Across datasets, at most two workers with kind='depth' can run together.
@@ -258,6 +259,8 @@ def run_parallel(jobs, gpus, *, scratch, state_dir, worker_command, lock_fd=None
                         fitting, gpu, slot, state_dir, worker_command, popen_factory, lock_fd)
                 last_waiting = None
             if active or pending:
+                if on_progress is not None:
+                    on_progress(pending, active, results)
                 sleep(poll_interval)
     finally:
         # A second Ctrl+C must not leave a CUDA child or the inherited run lock

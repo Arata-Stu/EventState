@@ -1,0 +1,217 @@
+{
+  "verified": "2026-12-16T00:56:40.133514+09:00",
+  "root": "/home/iASL/Arata_repo/EventState/outputs/stage2_depth_priorities_20261216",
+  "plan": "/home/iASL/Arata_repo/EventState/outputs/stage2_depth_priorities_20261216/parallel_397dxnjb",
+  "S": {
+    "job": "S_m3ed_E1_b3_6_9_12_skip.result",
+    "label": "E1_b3_6_9_12_skip E1 Encoder＋LSTM（h蒸留）・Patchwise LSTM（3・6・9・12層後、学習可能な残差接続）・毎窓リセット",
+    "source": {
+      "checkpoint": "/home/iASL/Arata_repo/EventState_depth_sa_20261216/outputs/stage1_final_skip_full_20261128/m3ed_E1_b3_6_9_12_skip_w1/checkpoints/step_00099999.pt",
+      "head": "/home/iASL/Arata_repo/EventState_depth_sa_20261216/outputs/stage2_skip_placement_depth_20261211/heads/m3ed_E1_b3_6_9_12_skip/stages/best.pt",
+      "head_config": "/home/iASL/Arata_repo/EventState_depth_sa_20261216/outputs/stage2_skip_placement_depth_20261211/heads/m3ed_E1_b3_6_9_12_skip/stages/config.json",
+      "head_config_sha256": "cdf8119815c199723296dd4c6b9fad0d6743a18cfd832f5529a9451dd53e50fb",
+      "backbone_sha256": "1fde96d010bc71d22c796a39a6c2a767a282ccc14a42f771e3ece0b24c50c65e",
+      "protocol_sha256": "1c6b1521968eef2ff635ebf3a85e94b05db3b3c012d4d5cf0310ee243134ee59",
+      "head_sha256": "47f6820ce2262bf7ebd8a739b85462b1b5ba735c159847d343240a929591c5d0",
+      "task": "depth",
+      "feature": "stages",
+      "role": "val",
+      "state_policy": "frame",
+      "activity_report": "outputs/stage2_depth_priorities_20261216/reports/S_m3ed_E1_b3_6_9_12_skip/activity.json",
+      "activity_report_sha256": "6b75e15f93f1efb902597ce1353b361db14e408768f510287a445e032834bdb2",
+      "depth_readout": "native"
+    },
+    "hashes": {
+      "samples_sha256": "af846c83ce42ba698409ff6b346b3308a042ab9cc16f56c6cfdf7f844eef8b11",
+      "samples_targets_sha256": "2f3b1c98fb3e8699ec96ed75d57579257d6255707de250627cc66efa648c2fc0",
+      "activity_assignments_sha256": "0fd7f065cca6a58799def4ec84c325d90e8d83b04e5683e5018061c5e74b7d00",
+      "validity_sha256": "bdbfeb373be3bd80fe22366a842b038bd6ae454f8201f1617d1fa2eb7407fb01",
+      "validity_support_sha256": "32694391eda23eeb4f4e84a6e1f608af8f3142b50597400672682d265c6bb0ff",
+      "manifest_sha256": "a891fd384731471af0b53ecd3b9fd0e3a6f6b8981f8d6e47e7cd0dfa12cbbda8"
+    },
+    "recipe": {
+      "task": "depth",
+      "feature": "stages",
+      "decoder": "dav2_vkitti_small",
+      "epochs": 50,
+      "batch_size": 4,
+      "seed": 0,
+      "learning_rate": 0.0002,
+      "selection": "validation_mae",
+      "loss": "log_l1",
+      "minimum": 0.1,
+      "maximum": 80,
+      "scale_alignment": "none",
+      "width": 128,
+      "in_channels": 1536,
+      "geometry": "DSEC full rectified 480x640; M3ED half-scale rectified crop rows4:356",
+      "decoder_initialization_sha256": "9203e538d35255c90dda4b7fedb47ff33fe725497bcca3b1e53b3a65ee63f0cb",
+      "protocol_sha256": "1c6b1521968eef2ff635ebf3a85e94b05db3b3c012d4d5cf0310ee243134ee59",
+      "normalization_audit": {
+        "protocol_sha256": "1c6b1521968eef2ff635ebf3a85e94b05db3b3c012d4d5cf0310ee243134ee59",
+        "pretrain_train": [
+          "car_urban_day_penno_big_loop",
+          "car_urban_day_penno_small_loop",
+          "car_urban_day_city_hall"
+        ],
+        "pretrain_validation_used": [],
+        "statistics_sequences": [
+          "car_urban_day_penno_big_loop",
+          "car_urban_day_penno_small_loop",
+          "car_urban_day_city_hall"
+        ],
+        "holdout": [
+          "car_urban_day_rittenhouse",
+          "car_urban_day_schuylkill_tunnel",
+          "car_urban_day_ucity_big_loop",
+          "car_urban_day_ucity_small_loop"
+        ],
+        "status": "declared_inputs_disjoint",
+        "scope": "EventState stages and declared statistics; upstream RGB foundation data unknown",
+        "statistics_provenance_sha256": "11e3e504cfd603622e0556f9e83aabced74b18996750f800f71bc291e07a2c14"
+      },
+      "low_activity_metric": "event_rate_hz",
+      "low_activity_threshold": 306975
+    },
+    "comparison": {
+      "control": "E1_b3_6_9_12_skip E1 Encoder＋LSTM（h蒸留）・Patchwise LSTM（3・6・9・12層後、学習可能な残差接続）",
+      "source": {
+        "checkpoint": "/home/iASL/Arata_repo/EventState_depth_sa_20261216/outputs/stage1_final_skip_full_20261128/m3ed_E1_b3_6_9_12_skip_w1/checkpoints/step_00099999.pt",
+        "head": "/home/iASL/Arata_repo/EventState_depth_sa_20261216/outputs/stage2_skip_placement_depth_20261211/heads/m3ed_E1_b3_6_9_12_skip/stages/best.pt",
+        "head_config": "/home/iASL/Arata_repo/EventState_depth_sa_20261216/outputs/stage2_skip_placement_depth_20261211/heads/m3ed_E1_b3_6_9_12_skip/stages/config.json",
+        "head_config_sha256": "cdf8119815c199723296dd4c6b9fad0d6743a18cfd832f5529a9451dd53e50fb",
+        "backbone_sha256": "1fde96d010bc71d22c796a39a6c2a767a282ccc14a42f771e3ece0b24c50c65e",
+        "protocol_sha256": "1c6b1521968eef2ff635ebf3a85e94b05db3b3c012d4d5cf0310ee243134ee59",
+        "head_sha256": "47f6820ce2262bf7ebd8a739b85462b1b5ba735c159847d343240a929591c5d0",
+        "task": "depth",
+        "feature": "stages",
+        "role": "val",
+        "state_policy": "continuous",
+        "activity_report": "/home/iASL/Arata_repo/EventState_depth_sa_20261216/outputs/stage2_skip_placement_depth_20261211/heads/m3ed_E1_b3_6_9_12_skip/stages/activity_continuous.json",
+        "activity_report_sha256": "723a75b4cfd9e131ccec87b5def616c101894e0389ed1dc46ae2c7c40d86c0e3",
+        "depth_readout": "native"
+      },
+      "groups": {
+        "all": {
+          "valid_pixels": 276482385,
+          "valid_frames": 26611,
+          "frames": 26611,
+          "status": "ok",
+          "pooled": {
+            "control_m": 3.6880769424336335,
+            "current_m": 3.7240163928527883,
+            "delta_m": 0.035939450419154806
+          },
+          "frame_mean": {
+            "control_m": 3.8366211391624754,
+            "current_m": 3.9482526185905296,
+            "delta_m": 0.11163147942805418
+          }
+        },
+        "p00_20": {
+          "valid_pixels": 79045847,
+          "valid_frames": 12876,
+          "frames": 12876,
+          "status": "ok",
+          "pooled": {
+            "control_m": 4.572588319615695,
+            "current_m": 4.7981242131449875,
+            "delta_m": 0.22553589352929215
+          },
+          "frame_mean": {
+            "control_m": 4.590969069517969,
+            "current_m": 4.8161405624279325,
+            "delta_m": 0.22517149290996397
+          }
+        },
+        "p20_40": {
+          "valid_pixels": 35913467,
+          "valid_frames": 2516,
+          "frames": 2516,
+          "status": "ok",
+          "pooled": {
+            "control_m": 3.979504313397802,
+            "current_m": 4.0628232955904,
+            "delta_m": 0.08331898219259815
+          },
+          "frame_mean": {
+            "control_m": 3.525693180349194,
+            "current_m": 3.6700154951757917,
+            "delta_m": 0.14432231482659752
+          }
+        },
+        "p40_60": {
+          "valid_pixels": 44050560,
+          "valid_frames": 3022,
+          "frames": 3022,
+          "status": "ok",
+          "pooled": {
+            "control_m": 3.378622825615209,
+            "current_m": 3.364490958185732,
+            "delta_m": -0.01413186742947703
+          },
+          "frame_mean": {
+            "control_m": 3.2044659729838747,
+            "current_m": 3.225970179685007,
+            "delta_m": 0.0215042067011324
+          }
+        },
+        "p60_80": {
+          "valid_pixels": 65838344,
+          "valid_frames": 4602,
+          "frames": 4602,
+          "status": "ok",
+          "pooled": {
+            "control_m": 3.1791206204930775,
+            "current_m": 3.099635948386841,
+            "delta_m": -0.07948467210623633
+          },
+          "frame_mean": {
+            "control_m": 3.0549641660265054,
+            "current_m": 3.0077921331073023,
+            "delta_m": -0.04717203291920313
+          }
+        },
+        "p80_100": {
+          "valid_pixels": 51634167,
+          "valid_frames": 3595,
+          "frames": 3595,
+          "status": "ok",
+          "pooled": {
+            "control_m": 3.044265845113968,
+            "current_m": 2.946894884836382,
+            "delta_m": -0.09737096027758607
+          },
+          "frame_mean": {
+            "control_m": 2.8844289543725035,
+            "current_m": 2.845570037847152,
+            "delta_m": -0.03885891652535145
+          }
+        }
+      }
+    },
+    "durations": {
+      "val": 1107.0773550999875,
+      "score": 958.8218978010118
+    }
+  },
+  "A": {
+    "job": "A_m3ed_E1",
+    "head": {
+      "feature": "stages",
+      "depth_readout": "encoder_only",
+      "epochs": 50,
+      "batch_size": 4,
+      "learning_rate": 0.0002,
+      "decoder": "dav2_vkitti_small",
+      "seed": 0,
+      "backbone_sha256": "73e8b6c1f41b2f7732d4681177fd111e874412445f652ae1c45db7ad3a7f4399"
+    },
+    "last_progress": [
+      "epoch 1/50 学習バッチ 3,543/4,106 | ヘッド学習・検証・保存の残り時間を計測中",
+      "epoch 1/50 学習バッチ 3,832/4,106 | ヘッド学習・検証・保存の残り時間を計測中",
+      "epoch 1/50 検証・保存中 | ヘッド学習・検証・保存の残り時間を計測中"
+    ]
+  },
+  "progress": "Depth全体 1/16件完了・稼働2本・最大2並列想定 | S 残り約2.2時間、終了見込み 12/16 03:04 JST | A 残り約63.2時間、終了見込み 12/18 16:06 JST | 全完了まで約63.2時間、終了見込み 12/18 16:06 JST"
+}

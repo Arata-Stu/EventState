@@ -5,6 +5,47 @@ Common Depth、ConvLSTMの混合ランナー、F³の並列ランナーは同じ
 既存runの完了済みhead・評価を再利用する。Depth headのbatch、loss、seed、epoch数、split、best選択基準は変更しない。
 条件名の旧型DDP・新型DDPはStage 1重みの学習方式を表し、今回のDepth headをDDPで学習する意味ではない。
 
+## 優先度S・Aの実行と進捗（2026-12-16）
+
+12月16日00:20 JST、`sig-gpu5` のtmux `depth-sa` で起動。下記の再開手順はジョブが停止した場合に使う。実行コードはサーバーの元の作業ツリーから分けた `/home/iASL/Arata_repo/EventState_depth_sa_20261216`。起動時のコミット `aae6f197` に今回の変更を反映し、元の `EventState` の `outputs`、`weights`、`env`、`docs` をリンクしている。実行中のコードを途中で差し替えない。
+
+| 優先度 | 条件ID・条件名 | 各公開valでの比較 | 新規DPT数 |
+|---|---|---|---:|
+| S | `E1_b3_6_9_12_skip` 4段スキップ、`E1` 標準、`E1_b12_skip` 12層後スキップ、`E1_convlstm` ConvLSTM（全てE1 Encoder＋LSTM（h蒸留）） | 同じ既存DPTの毎窓リセット − 履歴保持 | 0 |
+| A | `E1` Encoder＋LSTM（h蒸留）、`E1_convlstm` E1 Encoder＋LSTM（h蒸留）・ConvLSTM、`E2` Encoder＋LSTM（z+h蒸留）、`E1_b12_skip` E1 Encoder＋LSTM（h蒸留）・12層後スキップ | Encoderのみの専用DPTを元の履歴保持とE0 Encoder（z蒸留）の各DPTに対して比較 | 8 |
+
+S・A各4条件 × DSEC／M3EDの計16件。先頭のSとAを同時に開始し、次に空いた枠を残りのSに優先配分する。すべてStage 1は99,999更新の重みを固定。Sは毎窓同じLSTMを初期状態から適用する。Aは入力窓の時系列順を保ち、LSTMを通さずViTの3・6・9・12層を連結する。Aのキャッシュ・head・報告には `depth_readout=encoder_only` を記録。DPTはVKITTI初期化、seed 0、batch 4、50 epoch、検証画素MAE最良を採用。全体・活動量Q1〜Q5の画素集計／フレーム平均MAE（m）を照合し、今回−対照が負なら改善。共通の公開valを対象とし、視差の別評価やtest提出は行わない。
+
+### Macから進捗を見る
+
+```bash
+ssh -t sig-gpu5 'tmux attach -t depth-sa'
+```
+
+画面から離れるには Ctrl+B の後に D を押す。tmux内の Ctrl+C は学習も中断する。ログだけを見る場合は次で接続し、こちらは Ctrl+C で閲覧を終えられる。
+
+```bash
+ssh sig-gpu5 'tail -n 30 -f /home/iASL/Arata_repo/EventState/outputs/stage2_depth_priorities_20261216.log'
+```
+
+親ログの「Depth全体」は起動時・稼働条件変更時・約5分ごとに、処理中と未開始のジョブを最大2並列で見積もる。特徴抽出、学習（毎epochの検証・保存込み）、活動別の採点を含み、GPU・容量待ちと起動時間は含まない。個別行の「このシーケンス」「ヘッド学習」は部分的な残り時間。初期推定は12月11〜13日のスキップ実験のログと更新時刻に基づく。各データセットでヘッドの `config.json` から `_SUCCESS` までの2本平均はDSEC 52,428秒、M3ED 53,215秒。trainとvalの抽出時間は先頭の組の実測経過と30秒ごとの進捗件数から分配した概算。採点時間は同実験の連続推論の評価JSONから活動別評価JSONまでの時刻差。開始後は同一データセットの完了工程とAの実測epoch時間を反映する。
+
+出力は `outputs/stage2_depth_priorities_20261216/`。途中結果は `reports/<ジョブ名>/activity.json` と `parallel_*/completed.json`、Aの重みは `heads/A_<dataset>_<条件>/stages/`、終了時は `summary.json`、`comparison.txt`、`_SUCCESS`。比較には評価窓・GT・有効画素・活動割当・群別対象数の一致を要求する。
+
+### 停止後の再開
+
+サーバーのtmuxで、実行中の同じ親がないことを確認してから以下を使う。既存セッションのシェルが残っていればそのまま使える。終了している場合は `tmux new -s depth-sa` で開始する。
+
+```bash
+cd /home/iASL/Arata_repo/EventState_depth_sa_20261216
+args=(--depth-priorities SA --gpus 0,1,2 --scratch /var/tmp/iASL/eventstate-depth-sa)
+set -o pipefail
+env/bin/python -u tools/run_common_depth.py "${args[@]}" --preflight &&
+  env/bin/python -u tools/run_common_depth.py "${args[@]}" 2>&1 | tee -a outputs/stage2_depth_priorities_20261216.log
+```
+
+同一入力・同一出力先で検証済みの評価を再利用する。Aの学習途中では同じscratchの完了済みキャッシュと `last.pt` を使い、最後に保存したepochから再開する。未完の抽出は退避して当該splitを再抽出する。SかAだけを再実行する場合は `SA` を `S` または `A` に変更できる。個別実行の集計は `S_summary.json` または `A_summary.json`。
+
 ## Semanticと比較したDepthの未回収条件（2026-12-15）
 
 選択的Memoryの検証で改善が乏しい場合の候補。以下は[実験台帳](experiment_results.md)と受領済みの表から数えた。1件は1データセット・1条件・1読み出しの結果。DSECとM3EDを合算し、サーバー上での未実行と未回収は区別できない。標準E1は共通条件と配置比較の両方に含まれるため行を合計しない。
@@ -32,7 +73,7 @@ Common Depth、ConvLSTMの混合ランナー、F³の並列ランナーは同じ
 2. **推論時のLSTMを外す。** まずM3EDの標準E1とConvLSTMに対して、Encoderの3・6・9・12層を読むDPTを2本学習し、既存のE0と各モデルの履歴保持時を比べる。DSECでも同じ2条件を優先し、必要なら残り4本を追加する。毎窓リセットではLSTMの変換が残るため別の比較になる。
 3. **配置の不足を埋める。** まず `E1_b3_6_9` と `E1_b3_6_9_skip` の対を両データセットで評価すれば、4段から最終層のLSTMだけを外す影響を同じ接続方式で比較できる。残りは上表から選ぶ。
 
-既存の `cache_dense_features.py --four-level --state-policy frame` と `evaluate_dense_probe.py` はリセット特徴抽出と同じheadの採点に対応する。上の比較をまとめて照合・実行する処理と、Encoderの4層だけを読むDepth用の切替は追加が必要。下の `--skip-placement-depth` は既に数値を受領した4件が対象。起動前にサーバー側の重み・成果物・他のDepthジョブを確認し、全体で最大2並列とする。
+既存の `cache_dense_features.py --four-level --state-policy frame` と `evaluate_dense_probe.py` はリセット特徴抽出と同じheadの採点に対応する。上の優先度S・Aは12月16日に一括実行を追加した。下の `--skip-placement-depth` は既に数値を受領した4件が対象。起動前にサーバー側の重み・成果物・他のDepthジョブを確認し、全体で最大2並列とする。
 
 ## LSTM残差スキップのDepth比較
 

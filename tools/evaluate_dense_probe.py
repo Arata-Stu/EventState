@@ -39,6 +39,8 @@ def main():
     config = payload["config"]
     dataset = DenseFeatureDataset(a.cache, config["feature"], require_labels=not a.export,
                                   minimum=config["minimum"], maximum=config["maximum"])
+    if config.get("depth_readout") != dataset.meta.get("depth_readout"):
+        raise ValueError("Head/evaluation Depth readouts differ")
     for key, expected in (("checkpoint_sha256", config["backbone_sha256"]),
                           ("protocol_sha256", config["protocol_sha256"]),
                           ("task", config["task"]), ("geometry", config["geometry"]),
@@ -61,6 +63,8 @@ def main():
                   normalization_audit=config["normalization_audit"], geometry=config["geometry"],
                   metric_aggregation="valid-pixel pooled; lower errors are better",
                   units="meters" if config["task"] == "depth" else "native disparity pixels")
+    if "depth_readout" in config:
+        report["depth_readout"] = config["depth_readout"]
     if not a.export:
         activity_options = {}
         if a.activity_manifest is not None:
